@@ -1,6 +1,7 @@
 .agents/skills/day-plan
 .agents/skills/review
 .config/ghostty/config
+.config/mise/npmfile
 .config/opencode/commands/day-plan.md
 .config/opencode/tui-plugins/iterm-tabs
 .config/opencode/tui.json
@@ -9,6 +10,8 @@
 .config/opencode/.caveman-opencode-ownership.json
 .config/opencode/.caveman-opencode-backups
 .config/opencode/opencode.json.bak
+.config/systemd/user/timers.target.wants/dev-cleanup.timer
+.local/bin/dev-cleanup
 .local/bin/nas
 .local/bin/nas.cmd
 .local/bin/oc-tabs
@@ -16,5 +19,9 @@
 .local/bin/ocsave
 .local/bin/toggle_dictation.sh
 .local/share/launchd/local.netbird-loopback.plist
+.local/share/systemd/user/dev-cleanup.service
+.local/share/systemd/user/dev-cleanup.timer
+.local/state/dev-cleanup/latest.log
 .local/state/opencode/iterm-tabs.json
+Library/LaunchAgents/local.dev-cleanup.plist
 .config/waystt/.env

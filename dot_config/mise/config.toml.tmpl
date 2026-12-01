@@ -5,8 +5,6 @@ not_found_auto_install = true
 use_versions_host_track = false
 trusted_config_paths = ["/"]
 hook_env.cache_ttl = "10m"
-# Virtual environments and Rustup overrides can use versions outside mise's tracking.
-# Developer cleanup checks Node installations for global npm packages before pruning.
 prune.exclude = ["node", "python", "rust"]
 
 [% if eq .chezmoi.os "windows" -%]

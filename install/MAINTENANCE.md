@@ -1,20 +1,16 @@
-# Developer cleanup
+# Package maintenance
 
-Chezmoi schedules a user job daily at 04:30 local time on macOS, Linux, and Windows. It updates to the latest stable
-Node and refreshes the packages in `install/npmfile`. Each run replaces `~/.local/state/dev-cleanup/latest.log`.
+Use `make node-packages` to install the global npm packages in `install/npmfile` and remove unlisted packages from the
+active Node installation.
+Mise pruning skips Node, Python, and Rust. Before removing an old runtime, check project pins, running processes, and
+references mise can miss: global npm packages, virtual environment paths, and Rustup overrides.
 
-- `make dev-cleanup` previews safe Node removals and lists installed Python and Rust versions.
-- `make dev-cleanup CLEANUP_ARGS=--apply` updates packages and runs the same cleanup as the job.
-- The job keeps Node versions used by tracked configs or visible running processes. It also keeps installs with unlisted
-  or linked global npm packages, custom package layouts, or a version that differs from an exact pin in
-  `install/npmfile`. For an otherwise unused Node install, listed packages do not block removal if the active npm
-  install has them. Bundled npm and Corepack alone do not block removal.
-- Mise excludes Node from generic pruning and post-upgrade removal so neither can bypass the global package check. If
-  you no longer need packages in an old version, remove them explicitly before the next cleanup. Pin a Node version in
-  mise if a project needs it.
-- For Python or Rust, check virtual environment interpreter paths, Rustup overrides, project pins, and running processes
-  before uninstalling a version. Mise's automatic pruning excludes those tools because it cannot see every reference.
-- The job prunes mise and uv caches. Cargo cleans its global download cache using its age limits and cache lock. The job
-  keeps project build outputs and virtual environments.
-- Run `npm cache verify` separately when npm installs are idle. It can remove temporary files that an install is still
-  using.
+## Retire the old Developer Cleanup job
+
+On an existing machine, pull the changes with `chezmoi update --apply=false` so you can retire the old job before
+applying. If the job is still registered, let any active run finish before removing it:
+
+- macOS: Run `launchctl bootout "gui/$(id -u)/local.dev-cleanup"` before `chezmoi apply`.
+- Linux: Run `systemctl --user disable --now dev-cleanup.timer` before `chezmoi apply`. Run
+  `systemctl --user daemon-reload` after applying to discard the removed unit definitions.
+- Windows: Delete **Developer Cleanup** in Task Scheduler. `chezmoi apply` removes the script, not the task.

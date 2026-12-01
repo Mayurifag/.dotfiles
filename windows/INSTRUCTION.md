@@ -71,9 +71,10 @@ key are all ready, then runs `chezmoi init git@github.com:Mayurifag/.dotfiles.gi
 
 ## After chezmoi init
 
-Run `chezmoi apply` below from an elevated PowerShell session under your own account. This registers the daily
-**Developer Cleanup** task, which runs without elevation. See [Developer cleanup](../install/MAINTENANCE.md) for its log
-and scope.
+If Task Scheduler still lists **Developer Cleanup**,
+[retire the old job](../install/MAINTENANCE.md#retire-the-old-developer-cleanup-job).
+
+Run `chezmoi apply` below from an elevated PowerShell session under your own account.
 
 ~~~powershell
 chezmoi diff    # preview changes
