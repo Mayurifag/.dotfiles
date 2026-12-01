@@ -56,7 +56,7 @@ clean-uv-packages:
 
 .PHONY: brew-packages
 brew-packages:
-	brew bundle --file=$(DOTFILES_DIR)/install/Brewfile || true
+	brew bundle --file="$(DOTFILES_DIR)/install/Brewfile"
 
 .PHONY: arch-packages
 arch-packages: vicinae-package

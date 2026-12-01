@@ -62,6 +62,9 @@ yamllint = "1.38.0"
 killport = "2.0.2"
 llmfit = "1.1.21"
 watchexec = "2.8.0"
+[%- if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") %]
+"github:OpenTodoApp/OpenTodo" = { version = "1.11.0", asset_pattern = "ot-darwin-arm64", format = "raw", bin = "ot", checksum = "sha256:51671f299b9d39c3f06b1da3148d5128730383c4f7b95265cc8772c801678d7a" }
+[%- end %]
 [%- if eq .chezmoi.os "windows" %]
 "github:vicinaehq/vicinae" = { version = "0.30.1", asset_pattern = "vicinae-x64-portable.zip" }
 [%- end %]

@@ -13,7 +13,7 @@ defaults write onebadidea.Swift-Quit SwiftQuitSettings -dict \
   menubarIconEnabled false
 
 defaults write onebadidea.Swift-Quit SwiftQuitExcludedApps -array \
-  "/Applications/Raycast.app" \
+  "/Applications/Vicinae.app" \
   "/Applications/Karabiner-Elements.app" \
   "/Applications/qBittorrent.app" \
   "/Applications/iTerm.app" \
@@ -29,6 +29,8 @@ defaults write onebadidea.Swift-Quit SwiftQuitExcludedApps -array \
   "/Applications/TickTick.app" \
   "/Applications/CodexBar.app"
 
-killall "Swift Quit" 2>/dev/null || true
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Swift Quit.app"
-open -a "Swift Quit"
+app="/Applications/Swift Quit.app"
+if [ -d "$app" ]; then
+  killall "Swift Quit" 2>/dev/null || true
+  open "$app"
+fi

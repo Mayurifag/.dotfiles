@@ -5,9 +5,9 @@
   "telemetry": {
     "system_info": false
   },
-{{- if eq .chezmoi.os "windows" }}
+{{- if or (eq .chezmoi.os "windows") (eq .chezmoi.os "darwin") }}
   "global_shortcuts": {
-    "toggle": "super+space"
+    "toggle": "{{ if eq .chezmoi.os "darwin" }}alt+space{{ else }}super+space{{ end }}"
   },
 {{- end }}
   "close_on_focus_loss": false,
@@ -52,7 +52,7 @@
 {{- if eq .chezmoi.os "windows" }}
         "chat": {"enabled": false},
 {{- end }}
-        "quick": {"shortcut": "alt+SPACE"}
+        "quick": {"shortcut": "{{ if eq .chezmoi.os "darwin" }}alt+command+space{{ else }}alt+SPACE{{ end }}"}
       }{{ end }}
     },
     "applications": {
@@ -66,7 +66,13 @@
 {{- end }}
 {{- end }}
 {{- else if eq .chezmoi.os "darwin" }}
-        "net.imput.helium": {"shortcut": "alt+X"},
+        "com.TickTick.task.mac": {"alias": "ешслешсл"},
+        "com.apple.ActivityMonitor": {"shortcut": "super+command+backspace"},
+        "com.apple.Dictionary": {"alias": "dw"},
+        "com.apple.iCal": {"alias": "cal", "shortcut": "alt+tab"},
+        "net.imput.helium": {"alias": "thorium", "shortcut": "alt+x"},
+        "one.ayugram.AyuGramDesktop": {"alias": "telegram"},
+        "org.keepassxc.keepassxc": {"alias": "луузфыы"},
 {{- end }}
         "cachyos-hello": {"enabled": false},
         "com.ayugram": {"alias": "telegram"}
@@ -74,6 +80,9 @@
     },
     "core": {
       "entrypoints": {
+{{- if eq .chezmoi.os "darwin" }}
+        "search-emojis": {"shortcut": "super+command+space"},
+{{- end }}
         "sponsor": {"enabled": false}
       }
     },
@@ -83,18 +92,52 @@
         "autoIndexing": true,
         "indexingPaths": {{ list .chezmoi.homeDir | toJson }},
         "excludedIndexingPaths": []
-      }
+      }{{ if eq .chezmoi.os "darwin" }},
+      "entrypoints": {
+        "search": {"alias": "fs"}
+      }{{ end }}
     },
     "power": {
       "entrypoints": {
         "hibernate": {"enabled": false},
         "lock": {"enabled": true},
         "logout": {"enabled": false},
+{{- if eq .chezmoi.os "darwin" }}
+        "power-off": {"alias": "poweroff"},
+        "reboot": {"alias": "reboot"},
+{{- end }}
         "sleep": {"enabled": false},
         "soft-reboot": {"enabled": false},
         "suspend": {"enabled": false}
       }
     },
+{{- if eq .chezmoi.os "darwin" }}
+    "@gebeto/store.raycast.translate": {
+      "entrypoints": {
+        "translate": {"alias": "tr"}
+      }
+    },
+    "@peduarte/store.raycast.hide-all-apps": {
+      "entrypoints": {
+        "index": {"shortcut": "alt+d"}
+      }
+    },
+    "@rolandleth/store.raycast.kill-process": {
+      "entrypoints": {
+        "index": {"alias": "k", "shortcut": "alt+command+k"}
+      }
+    },
+    "clipboard": {
+      "entrypoints": {
+        "history": {"shortcut": "alt+v"}
+      }
+    },
+    "media": {
+      "entrypoints": {
+        "toggle-mute": {"alias": "mute"}
+      }
+    },
+{{- end }}
     "snippets": {
       "preferences": {
         "enabled": true,
@@ -102,7 +145,10 @@
         "layout": "",
         "prePasteDelay": "0",
         "keyDelay": "2"
-      }
+      }{{ if eq .chezmoi.os "darwin" }},
+      "entrypoints": {
+        "manage": {"shortcut": "alt+c"}
+      }{{ end }}
     },
     "theme": {"enabled": false},
     "wm": {"enabled": false}

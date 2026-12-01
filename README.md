@@ -45,11 +45,16 @@ sudo usermod -aG uinput "$USER"
 sudo ln -s /Volumes/exfat/OpenCloud/Personal/Software/dotfiles/ejson /opt/ejson # or any other way to export your ejson key
 ```
 
-Apply `.dotfiles`:
+Initialize `.dotfiles`:
 
 ```bash
-chezmoi cd
 chezmoi init git@github.com:Mayurifag/.dotfiles.git --ssh
+chezmoi cd
+```
+
+On macOS, run `make brew-packages` before applying the dotfiles.
+
+```bash
 chezmoi diff # preview
 chezmoi apply
 ```
@@ -70,7 +75,7 @@ chezmoi apply
 ### Vicinae setup
 
 - Vicinae Quick AI uses the built-in Codex provider. `Alt+Space` opens it on Windows and KDE; on macOS use
-  `Option+Space`. KDE keeps KRunner on `Alt+F2`.
+  `Option+Command+Space`. KDE keeps KRunner on `Alt+F2`.
 - On Linux, Vicinae uses an isolated Codex home at `~/.local/share/vicinae/codex`. Authenticate it separately:
 
 ```bash
@@ -83,9 +88,8 @@ CODEX_HOME="$HOME/.local/share/vicinae/codex" codex login
 - On Windows, `make mise-packages` installs the portable Vicinae release. Run `chezmoi apply` again after installation
   or an update to refresh its Start menu and startup shortcuts. Update its version in the managed mise config; the
   portable build does not update itself. Apply the managed settings before first launch to disable telemetry. The
-  launcher shortcut is `Win+Space`. On macOS, install a supported native Vicinae build manually. Windows settings come
-  from `AppData/Local/vicinae/config/private_settings.json.tmpl`; macOS settings come from
-  `dot_config/vicinae/private_settings.json.tmpl` and render under `~/.config/vicinae/`.
+  launcher shortcut is `Win+Space`.
+- On macOS, `Option+Space` opens the launcher. See [macOS Vicinae setup](macos/MAINTENANCE.md#vicinae-setup).
 
 ## Things to do after
 
@@ -130,7 +134,6 @@ net use N: '\\nas.test\Public' /persistent:yes
 
 ## Sidenotes for MacOS
 
-- Setup Raycast
 - Setup Ilya Birman's layouts, use layout from `macos/` folder (needs guide)
 - iCloud — delete all the syncs (needs guide)
 - Sudo with TouchID <https://sixcolors.com/post/2020/11/quick-tip-enable-touch-id-for-sudo/>

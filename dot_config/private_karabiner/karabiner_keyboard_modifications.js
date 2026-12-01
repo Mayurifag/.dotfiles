@@ -34,6 +34,7 @@ var FN = ["fn"];
 var CTRL = ["control"];
 var CTRL_SHIFT = ["control", "shift"];
 var COMMAND = ["command"];
+var OPTION = ["option"];
 var COMMAND_OPTION = ["command", "option"];
 var LEFT_COMMAND = ["left_command"];
 var LEFT_COMMAND_SHIFT = ["left_command", "left_shift"];
@@ -158,6 +159,20 @@ var RULES = [
     to: shell("open -a 'Finder.app'"),
     conditions: UNLESS_REMOTE_APPLICATIONS,
   }),
+  {
+    type: "basic",
+    description: "Option+Space: select English, then toggle Vicinae",
+    from: trigger("spacebar", { modifiers: OPTION }),
+    to: [
+      {
+        select_input_source: {
+          input_source_id:
+            "^org\\.unknown\\.keylayout\\.English–IlyaBirmanTypography$",
+        },
+      },
+    ],
+    to_after_key_up: [press("spacebar", { modifiers: OPTION, repeat: false })],
+  },
   rule({
     description: "GitComet: Ctrl+Tab -> Command+Option+Right",
     from: trigger("tab", { modifiers: CTRL }),
@@ -492,6 +507,10 @@ var RULES = [
       modifiers: LEFT_COMMAND,
       repeat: true,
     }),
+  }),
+  rule({
+    description: "Disable Command+Q",
+    from: trigger("q", { modifiers: COMMAND }),
   }),
   rule({
     description: "Disable Command+H",

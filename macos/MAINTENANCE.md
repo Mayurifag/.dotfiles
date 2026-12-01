@@ -1,10 +1,40 @@
 # macOS maintenance
 
+## Homebrew setup
+
+Run `make brew-packages` before the first `chezmoi apply` so the setup scripts can find the apps.
+Homebrew disabled the casks for [AyuGram](https://github.com/AyuGram/AyuGramDesktop/releases),
+[qView](https://github.com/jurplel/qView/releases), and the [GStreamer framework](https://gstreamer.freedesktop.org/download/#macos).
+Use upstream installers if you need those apps. Edit the Brewfile directly: `brewfile` dumps the local inventory
+and can bring back unavailable casks. Do not run `brew bundle cleanup --force`; it also removes unlisted packages.
+
+If you are upgrading, check whether you need to
+[retire Developer Cleanup](../install/MAINTENANCE.md#retire-the-old-developer-cleanup-job).
+
+## Vicinae setup
+
+The Vicinae cask is only available on Apple Silicon. Open Vicinae once to register its login item. Install Google
+Translate, Hide All Apps, and Kill Process from the Vicinae store if you use their aliases or shortcuts.
+
+For snippet expansion, allow Vicinae in **System Settings → Privacy & Security → Device Control and Data Access**
+(**Accessibility** on macOS 27.3 and later). Verify by typing a snippet trigger in TextEdit.
+
+For Quick AI, run `make mise-packages` to install Node and Codex, then run `codex login`. Vicinae uses `npx` to start
+the Codex adapter if `codex-acp` is not installed. If Vicinae reports an invalid mise shim for `codex-acp`, run
+`mise reshim` and open Quick AI again.
+
+On a fresh setup, free `Option+Command+Space` in System Settings → Keyboard → Keyboard Shortcuts → Spotlight
+for Quick AI. Change AltTab's default `Option+Tab` binding if you want that key to open Calendar instead.
+
 ## SD card sleep protection
 
 On macOS 27.0.1, the built-in SD reader dropped `/Volumes/sdcard` during hibernation resume before APFS could finish
-pending transactions. The [sleep guard](sdcard-sleep-guard.c) prevents idle sleep while the volume is mounted writable
-and requests a full flush before forced sleep. It cannot block lid-close sleep or guarantee that the flush completes.
+pending transactions. Before macOS enters sleep, the [sleep guard](sdcard-sleep-guard.c) gracefully quits OpenCloud and
+requests a normal, non-forced unmount. It remounts the volume by its APFS UUID after wake or a canceled idle-sleep
+request, and restarts OpenCloud only if it was running. Other applications can prevent the normal unmount; the guard
+never kills them or force-unmounts the card. If unmount fails, the guard requests a full volume flush. It acknowledges
+each sleep notification after at most 20 seconds, even if preparation is incomplete, and holds no sleep-prevention
+assertion.
 
 Keep the guard for this storage setup. Reassess it if the storage changes or repeated sleep and hibernation tests show
 that the volume stays mounted and retains completed writes without the guard.
@@ -14,3 +44,9 @@ that the volume stays mounted and retains completed writes without the guard.
 The FineDisplay and SD card setup scripts retry `launchctl bootstrap` once after a short delay. On macOS 27.0.1, the
 first bootstrap immediately after unloading FineDisplay returned error 5. A later attempt with the same plist and binary
 succeeded. A failed retry stops the setup with an error.
+
+## ego(lite)
+
+Install ego(lite) from the [vendor DMG](https://lite.ego.app/download). It is not managed by Homebrew. Finish setup in the
+app to register the `ego-browser` command and skill. For browser imports and account access, see
+[`ui-testing.md`](../exact_airules/ui-testing.md#website-account-data).
