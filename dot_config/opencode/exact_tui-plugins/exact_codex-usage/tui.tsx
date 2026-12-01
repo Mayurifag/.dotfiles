@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For } from "solid-js";
-import { readCodexUsage, usageRows } from "./codex.mjs";
+import { codexErrorMessage, readCodexUsage, usageRows } from "./codex.mjs";
 
 export default Plugin.define({
   id: "codex-usage",
@@ -20,9 +20,7 @@ export default Plugin.define({
           setUsage(rows.length ? rows : ["No usage windows reported"]);
       } catch (error) {
         if (!signal.aborted)
-          setUsage([
-            `Unavailable: ${error instanceof Error ? error.message : String(error)}`,
-          ]);
+          setUsage([`Unavailable: ${codexErrorMessage(error)}`]);
       } finally {
         reading = false;
       }

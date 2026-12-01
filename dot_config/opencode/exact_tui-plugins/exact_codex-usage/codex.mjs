@@ -1,6 +1,25 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+export function codexErrorMessage(error) {
+  const detail =
+    typeof error === "string"
+      ? error.trim()
+      : typeof error?.message === "string"
+        ? error.message.trim()
+        : "";
+  if (!detail) return "Codex RPC failed";
+  if (/\b401 Unauthorized\b/i.test(detail))
+    return "Codex authentication failed; run codex login";
+  const status = detail.match(
+    /\b([1-5]\d{2}\s+[A-Za-z][A-Za-z -]*?)(?=;|\r?\n|$)/i,
+  );
+  if (status) return `Codex usage request failed: ${status[1].trim()}`;
+  if (/<!doctype html|<html\b/i.test(detail))
+    return "Codex usage request failed: unexpected HTML response";
+  return detail;
+}
+
 export function readCodexUsage(signal) {
   return new Promise((resolve, reject) => {
     const child = spawn("codex", ["app-server", "--listen", "stdio://"], {
@@ -43,14 +62,7 @@ export function readCodexUsage(signal) {
       try {
         const message = JSON.parse(line);
         if (message.id !== 1 && message.id !== 2) return;
-        if (message.error) {
-          const detail = message.error.message || "Codex RPC failed";
-          throw new Error(
-            detail.includes("401 Unauthorized")
-              ? "Codex authentication failed; run codex login"
-              : detail,
-          );
-        }
+        if (message.error) throw new Error(codexErrorMessage(message.error));
         if (message.id === 1) {
           send({ method: "initialized", params: {} });
           send({ method: "account/rateLimits/read", id: 2 });

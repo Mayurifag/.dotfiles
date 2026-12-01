@@ -20,7 +20,7 @@ planEffort = "xhigh"
 
 [aiModels.smart]
 provider = "openai"
-id = "gpt-6.2-sol"
+id = "gpt-5.6-sol"
 speed = "standard"
 effort = "high"
 
