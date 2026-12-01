@@ -38,31 +38,47 @@ request overrides the edit default.
   complexity. Do not keep an adapter or alias solely to minimize the diff. Verify that the interface has no supported
   external consumers before removing it.
 - Recheck coding, design, and verification rules. Prioritize correctness, security, data loss, races, failure handling,
-  and risky untested behavior. Challenge each finding against callers, guards, tests, and config. Require a realistic
-  failure or concrete maintenance cost. Trace workarounds, duplicated state, and special cases to their root cause;
-  distinguish necessary boundary handling from avoidable compensation. Before removing unused code, check callers,
-  tests, config, fixtures, generated integrations, and dynamic references.
+  and risky untested behavior. Treat each potential defect as unconfirmed until evidence establishes it. Before
+  reporting or fixing it, try to falsify it by tracing supported entry points, callers, guards, runtime config, and
+  tests. Count it as a finding only when it is reproduced through a normal or production-equivalent entry point with
+  realistic data and state, or proven from reachable code and specified or supported behavior. The trigger must be
+  possible in a supported real-world workflow. This includes malformed or adversarial input that can cross an actual
+  trust boundary, but excludes impossible state created by bypassing that boundary.
+- Treat repository tests as evidence only when they represent such a real-world trigger. A test or mock that calls
+  private internals, bypasses production validation or boundaries, creates impossible state, or relies on unsupported
+  behavior does not establish a finding. Do not add a contrived test solely to make a hypothetical scenario fail. If
+  neither reproduction nor proof is available, omit the candidate from findings; report it only as a material
+  verification gap when the uncertainty itself has impact. A review with no confirmed findings is successful.
+- During cleanup, remove tests that only verify mocks, private internals, impossible state, or behavior already protected
+  elsewhere. Keep synthetic tests only when they model a reachable real-world workflow or protect a distinct supported
+  invariant.
+- Require concrete evidence of maintenance cost for cleanup findings and representative measurements for performance
+  findings. Trace workarounds, duplicated state, and special cases to their root cause; distinguish necessary boundary
+  handling from avoidable compensation. Before removing unused code, check callers, tests, config, fixtures, generated
+  integrations, and dynamic references.
 - A review request authorizes safe, in-scope fixes. Fix confirmed defects and rule violations, remove unnecessary
   complexity, and apply verified improvements. Fix the root cause instead of adding another workaround. Preserve
   unrelated work; ask before consequential changes that need approval or work outside the requested scope.
-- Every review includes correctness, deletion-first cleanup, and performance passes. Trace affected paths for avoidable
-  work such as repeated I/O, extra passes, needless allocations, and contention. Measure plausible, material bottlenecks
-  on representative workloads per `performance.md`; fix those supported by evidence. After each round of edits, rerun
-  relevant checks and repeat all three passes on the resulting diff and affected paths. Stop only when a full pass finds
-  no further justified in-scope changes and checks pass, or when a blocker prevents further progress. A passing test run
-  alone does not end the review. Report what you measured and any material gaps.
+- Cover correctness, deletion-first cleanup, and performance once within the defined scope. Trace affected paths for
+  avoidable work such as repeated I/O, extra passes, needless allocations, and contention. Measure plausible, material
+  bottlenecks on representative workloads per `performance.md`; fix only those supported by evidence. After edits,
+  rerun relevant checks and inspect the resulting diff and directly affected paths for regressions. Repeat analysis only
+  when this verification produces new concrete evidence. Stop when confirmed in-scope findings are fixed and checks
+  pass, or when a blocker prevents further progress. Do not continue searching to manufacture more findings. Report
+  what you measured and any material gaps.
 - After a nontrivial rewrite, identify the most plausible regression that existing checks would miss. Exercise it
   through the real entry point when practical. Keep a new test only if it protects distinct behavior.
-- On the final pass, challenge the largest remaining layer or source of avoidable work in the affected flow. State what
-  you tried to remove and the supported behavior, measurement, or scope boundary that made you keep it. If the best
-  cleanup needs approval, say what would disappear and what would change for callers.
+- If evidence reveals a larger remaining layer or source of avoidable work in the affected flow, state the supported
+  behavior, measurement, or scope boundary that prevents its removal. If the best cleanup needs approval, say what
+  would disappear and what would change for callers. Do not invent a removal candidate to complete the review.
 - Novelty claims -> check accessible prior findings and relevant public advisories; report search gaps.
 - Security findings -> trace entry point, trust boundary, prerequisites, and impact. Use authorized, harmless
   reproductions and negative controls when practical; label unverified impact.
-- Report after the last pass. Lead with what changed and what passed. Do not report a fixable in-scope finding instead
-  of fixing it. For read-only reviews or blocked work, rank unresolved findings by severity and keep numbers stable in
+- Report after the review. Lead with what changed and what passed. Do not report a fixable in-scope finding instead of
+  fixing it. For read-only reviews or blocked work, rank unresolved findings by severity and keep numbers stable in
   follow-ups. Give `path:line`, trigger, impact, evidence, and the smallest adequate fix. Name material coverage gaps or
-  required decisions, recommend a default when practical, and skip cosmetic nits.
+  required decisions, recommend a default when practical, and skip cosmetic nits. Do not present an unverified
+  plausible scenario as a finding.
 
 ## Repository Audits
 

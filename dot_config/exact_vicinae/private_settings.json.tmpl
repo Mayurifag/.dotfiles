@@ -1,7 +1,5 @@
 {
-{{- if eq .chezmoi.os "windows" }}
   "$schema": "https://vicinae.com/schemas/config.json",
-{{- end }}
   "telemetry": {
     "system_info": false
   },
@@ -33,6 +31,13 @@
       "keyboard_interactivity": "on_demand"
     }
   },
+{{- if eq .chezmoi.os "darwin" }}
+  "favorites": [
+    "applications:net.imput.helium",
+    "applications:one.ayugram.AyuGramDesktop",
+    "clipboard:history"
+  ],
+{{- end }}
   "providers": {
     "ai": {
       "preferences": {
@@ -46,7 +51,9 @@
             }
           }
         },
-        "defaultModel": {{ printf "codex:%s" .aiModels.usual.id | toJson }}
+        "defaultModel": {{ printf "codex:%s" .aiModels.usual.id | toJson }},
+        "instructions": "",
+        "enableTools": true
       }{{ if ne .chezmoi.os "linux" }},
       "entrypoints": {
 {{- if eq .chezmoi.os "windows" }}
