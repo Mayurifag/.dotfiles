@@ -2,6 +2,9 @@
 
 - For task-needed credentials, use KeePassXC instead of asking the user to type or paste secrets to the agent. If no
   safe retrieval/use path exists, ask them to authenticate directly in the app or system, not disclose the secret.
+- If a requested CLI or service is unconfigured, use the approved credential store and supported setup flow to configure
+  and verify it. Do not ask the user to run routine setup commands. Ask them to act only for direct authentication,
+  consent, or when no safe credential path exists.
 - Before declaring an API key missing, check encrypted field names and env-var presence without values; distinguish
   stored credentials from those actually passed to the service.
 - Inspect inventories, rendered config, auth, and service files only through explicit non-secret key allowlists; never
