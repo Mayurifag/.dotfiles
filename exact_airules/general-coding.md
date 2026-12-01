@@ -17,16 +17,26 @@
 
 ## Changes
 
+- Local development servers -> prefer an unused, uncommon high port per project. Keep standard ports and common dev
+  defaults (e.g., 80, 443, 3000, 5173, 8000, 8080) free for ad hoc tests unless explicitly requested or required.
+  For automated tests that do not need a fixed port, let the OS assign one (port 0).
+- Unless the user or project specifies otherwise, assume current stable browsers and software. Use modern APIs,
+  tools, and optimizations when they simplify the work or improve performance. Do not target Internet Explorer or
+  add legacy fallbacks unless required.
 - Do not vendor third-party code/assets/binaries/dependency trees unless explicitly requested. Use package managers or
   pinned upstream fetches; store declarations and project-owned overrides, not downloaded payloads.
 - Vendor-specific assets (e.g. Apple emoji) -> prefer native assets, a CDN, a package, or a pinned fetch over repository
   copies. For any rare exception, compare alternatives and tradeoffs, explain why a copy is proposed, verify
   redistribution rights, and ask the user to explicitly approve adding the specific files to the repository, even if
   requested.
-- Use the smallest clear implementation: direct control flow, precise names, idiomatic code. Reduce concepts/special
+- Use the smallest clear implementation: direct control flow and idiomatic code. Reduce concepts/special
   cases before lines; never sacrifice correctness or readability.
+- Give variables, functions, types, modules, files, and other code elements names that state their purpose without
+  ambiguity.
 - Never create a project folder named `utils` or use another vague catch-all name such as `helpers` or `misc`. Name
   folders for the feature, domain, or responsibility they contain.
+- Do not use comments in source code, scripts, or templates, except rustdoc required by the [Rust rules](rust.md).
+  This ban includes other doc comments and tool directives written as comments.
 - Keep behavior consistent across supported OSes and prefer shared code. Use OS-specific code or exclusions only for an
   explicit requirement or a verified platform constraint; explain why. Do not skip an OS merely because a cleanup target
   is usually absent there if removal already handles missing targets.
@@ -74,7 +84,6 @@
   language compatibility across code, dependencies, and tooling.
 - Declare project tool versions once in the owning manifest when practical; reuse the pin in CI and Docker. Prefer tools
   bundled with base images. Install extra tools only where a build, test, or runtime workflow needs them.
-- Comments -> non-obvious rationale, invariants, or required conventions; do not restate code or narrate edits.
 
 ## Workarounds
 

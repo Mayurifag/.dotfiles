@@ -11,6 +11,9 @@
   trace. Report before/after target metric results, noise, and remaining bottlenecks.
 - Keep the measurement method and correctness criteria consistent; if they change, remeasure the baseline. Bound a
   multi-attempt optimization search by time or cost.
+- For web UI work, use the fewest rendered DOM nodes that preserve required behavior, semantics, accessibility, and
+  maintainability. Avoid wrapper-only elements and duplicate controls when existing elements suffice. For material DOM
+  changes, compare rendered node counts before and after.
 - If profiling is unavailable, check other suitable environments and, when appropriate, try an isolated temporary tool
   per `installation.md`. If still blocked, use the best available direct measurements and state what was attempted, the
   blocker, and any unverified hypotheses.

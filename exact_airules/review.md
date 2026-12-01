@@ -1,6 +1,6 @@
 # Reviews and Audits
 
-When the user says “review” (or equivalent), use these defaults for scope, edits, and reporting. An explicit read-only
+When the user says “review,” “clean the slop,” or asks for equivalent work, use these defaults. An explicit read-only
 request overrides the edit default.
 
 - Determine scope first:
@@ -8,13 +8,32 @@ request overrides the edit default.
     callees, tests, and config.
   - Clean tree, no commits ahead of base -> review the relevant codebase: entry points, high-risk flows,
     packages/modules.
+- Use an aggressive deletion-first standard. Treat each owned line, layer, branch, dependency, compatibility shim,
+  option, test, and artifact in scope as a removal candidate. Do not keep code because it works, has tests, is familiar,
+  or makes the diff smaller. Keep it only when a current requirement, supported behavior, measured benefit, or verified
+  boundary justifies its maintenance cost. Complete each removal across callers, tests, docs, config, dependencies, and
+  deployment artifacts. Do not leave dead aliases, toggles, migration code, or comments.
 - Read every line in scope. For each affected flow, sketch the simplest implementation that meets current requirements.
-  Delete before polishing: look for dead paths, pass-through wrappers, duplicate state or validation, speculative
+  Clean the slop before polishing: remove dead paths, pass-through wrappers, duplicate state or validation, speculative
   options, obsolete fallbacks, and tests that duplicate protection or only pin removed internals. Prefer removing a
-  whole layer to shortening its implementation. Include directly coupled pre-existing code when the same simplification
-  needs it. Check language features, the standard library, and existing tools before adding code or dependencies.
+  whole layer to shortening its implementation. Aim to reduce the lines of code we own and maintain, not to squeeze
+  the same logic into fewer lines. Include directly coupled pre-existing code when the same simplification needs it.
   Preserve supported behavior, security, accessibility, and compatibility. Ask before changing public contracts or
   widening scope.
+- Search nearby and analogous code for structural similarity, not only exact text. Compare sibling modules, repeated
+  flows, alternative implementations, and duplicated domain concepts. Use these comparisons to challenge boundaries
+  and ownership: adopt the simplest existing design or simplify variants together when this removes duplicate
+  ownership or unnecessary layers. Prefer one clear owner and fewer layers to a new generic abstraction. Share code
+  only when the cases have the same responsibility and invariants; do not abstract superficial similarity or
+  speculative reuse. Include directly coupled consolidation in scope. Ask before a broader architectural rewrite, and
+  state what code or layers it would remove.
+- Check built-in features and existing tools first. For substantial custom code, look for free and open-source
+  applications, command-line tools, scripts, and libraries that could replace it. Recommend verified fits and say what
+  code they would remove, what behavior would change, and what maintenance or dependencies they would add. Do not
+  count paid trials, proprietary freeware, or a wrapper that keeps the same complexity as equivalent replacements.
+- Flag rarely used features, scripts, or integrations that cost a lot to maintain as removal candidates. Cite evidence
+  for usage and upkeep; if usage is unknown, say so. Explain who would lose what and what code or recurring work would
+  disappear. Ask before removing supported behavior.
 - Within the affected flow, change private interfaces and update all affected callers together when that removes more
   complexity. Do not keep an adapter or alias solely to minimize the diff. Verify that the interface has no supported
   external consumers before removing it.

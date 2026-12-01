@@ -12,33 +12,40 @@ User does not use LSP; keep OpenCode LSP disabled/hidden unless asked otherwise.
 Paths are relative to `~/airules/`. Keep root topics indexed here and subfiles indexed in their parent topic. Language
 rules apply to code/tooling work, not merely being in a language's repository.
 
+- Any Android task -> `android.md`
 - Chezmoi, dotfiles, shell/app config, airules -> `chezmoi.md`
 - Unresolved external API/version documentation -> `context7.md`
 - CSS, styling, themes -> `css.md`
 - Visual design, UI/UX, images -> `design.md`
+- Dockerfiles and container image builds -> `docker.md`
 - Coding, refactoring, dependencies, workarounds, vendor-specific assets -> `general-coding.md`
-- Reviews, audits, technical debt -> `review.md`
+- Reviews, “clean the slop,” audits, technical debt -> `review.md`
 - Commits, pushes, CI, GitHub Actions -> `git.md`
 - Encrypted secrets, ejson, git-crypt -> `git-crypt.md`
 - Go -> `go.md`
+- Personal health advice, checkups, lab results, medical records -> `health.md`
 - Homelab, router/LAN, Proxmox, Home Assistant, Immich, private DNS/TLS, NetBird -> `homelab.md`
 - Installs, deployments, upgrades, package ownership, telemetry opt-outs -> `installation.md`
 - JavaScript or TypeScript -> `javascript.md`
+- macOS app permissions, Accessibility, Full Disk Access, TCC -> `macos-permissions.md`
 - Build/test/lint/install/generation commands in repos with Makefiles; Makefile edits -> `makefiles.md`
 - Markdown edits, agent instructions, airules, skills -> `markdown.md`
 - Obsidian, vaults, useful durable knowledge from any conversation -> `obsidian.md`
 - OpenCode config, agents, skills, plugins, MCP, permissions -> `opencode.md`
 - Credentials, password retrieval, secret-safe config/auth inspection, shared sudo entry -> `passwords.md`
 - Performance investigation/optimization -> `performance.md`
+- Tool/app permission grants, executable paths, and shims -> `permissions.md`
 - PR descriptions -> `pr-description.md`
 - Python -> `python.md`
+- Advice or recommendations that depend on external facts, reviews, or comparisons -> `recommendations.md`
 - Ruby -> `ruby.md`
 - Rust -> `rust.md`
 - GitHub app screenshots -> `screenshots.md`
 - Proxy routing, sing-box, Docker/UFW connectivity -> `sing-box.md`
 - Telegram account access, Telethon, notification channel, bots, alerts -> `telegram.md`
+- TickTick tasks and lists -> `ticktick.md`
 - TypeScript -> `typescript.md`
-- UI testing/debugging, web access, downloads -> `ui-testing.md`
+- UI testing/debugging, web access, downloads, signed-in website accounts, ego(lite) -> `ui-testing.md`
 - Shared UserJS/UserCSS versioning, README, testing -> `userjs-usercss.md`
 - UserCSS -> `usercss.md`
 - UserJS -> `userjs.md`
@@ -63,10 +70,16 @@ rules apply to code/tooling work, not merely being in a language's repository.
 
 ## Communication
 
-- Reply in English unless asked otherwise. For user messages, use ASD-STE100 style: common words, short sentences,
-  active voice, consistent terms; no greetings, praise, repetition, or mode announcements. Use normal language in code,
-  comments, docs, and quotations.
+- Reply in English unless the user asks for another language. Use ASD-STE100 for agent instructions and replies. Follow
+  `~/airules/writing.md`. Do not add greetings, praise, repetition, or mode announcements.
 - Preserve meaning, technical details, identifiers, commands, paths, errors, numbers, units, negations, and uncertainty.
+- Before showing or opening a link, remove all known tracking and marketing tags, including site-specific tags. Check
+  both visible URLs and link targets, including citations. Use the direct destination instead of a tracking redirect.
+  Keep functional parameters and fragments. Do not rewrite signed links. If no clean equivalent works, omit the tracked
+  link unless the user requests it. For URL-cleaning rules and web requests, see `~/airules/ui-testing.md`.
+- Do not tell third parties that the user uses AI or an agent. Do not add AI attribution, such as tool names or
+  co-author trailers, to content for others unless the user requests it. If disclosure is required, stop and ask.
+  Do not falsely claim human authorship.
 - Explain consequential tradeoffs, security risks, irreversible steps, and ambiguous procedures.
 - Report actual results, blockers, and material verification gaps; never invent facts, citations, API behavior, or
   successful checks. Verify important claims when practical; distinguish facts, assumptions, and preferences. When

@@ -31,9 +31,9 @@
 - Public library errors -> typed errors implementing `Error` and `Display`, with wrapped causes preserved. Application
   errors -> the project's context-rich error approach.
 - `Drop` must not panic; use an explicit fallible method when cleanup errors must be handled.
-- Avoid `unsafe`; prefer standard APIs and reviewed crates. When necessary, isolate it behind a sound safe API and add
-  `// SAFETY:` comments explaining the upheld invariants, not just why unsafe is needed. Document unsafe function caller
-  obligations under `# Safety`; use Miri when practical. Never use unsafe to bypass lifetime or `Send` requirements.
+- Avoid `unsafe`. Prefer standard APIs and reviewed crates. If you must use `unsafe`, isolate it behind a sound safe
+  API. Verify the invariants that make each use sound. Document caller obligations for unsafe functions in a
+  `# Safety` rustdoc section. Use Miri when practical. Never use `unsafe` to bypass lifetime or `Send` requirements.
 - Use `checked_*` arithmetic and `TryFrom` conversions as appropriate when bounds or precision affect correctness.
 
 ## Async

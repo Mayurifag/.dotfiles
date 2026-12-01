@@ -8,6 +8,7 @@
   prefer app env vars plus env templates when `${VAR}` works. Use `exact_` for source-owned directories/subdirectories,
   not app roots containing credentials, state, or dependencies.
 - Deleted managed files -> add target paths to `.chezmoiremove`; ensure `.chezmoiignore` permits removal on affected hosts.
+- The user has one Mac, an Apple Silicon Mac. Do not require Intel Mac support for these dotfiles unless asked.
 
 ## Task References
 
@@ -27,10 +28,11 @@ Paths below are relative to `~/airules/`; load only matching references.
 - Before migration/cleanup, verify old files and live service state; source definitions are not deployment evidence.
   Ask if a relevant host is inaccessible. Assume one user/app state and one cleanup suffice; mention repeat cleanup
   in the summary and ask before adding it.
-- Find `one-off:` comments and `one-off` script filenames, including hidden scripts. Remove proven obsolete scripts and
-  temporary artifacts, preserving outputs and setup needed on future hosts. Verify affected hosts and future install/
-  upgrade needs; a successful run alone is not proof. If proof/access is missing, ask before removal.
-- OS-specific behavior and cleanup -> `general-coding.md`; Windows commands -> `windows.md`.
+- Find `one-off` in script filenames, including hidden scripts. Also check existing `one-off:` markers. Remove proven
+  obsolete scripts and temporary artifacts. Keep outputs and setup that future hosts need.
+  Verify affected hosts and future install and upgrade needs. A successful run alone is not proof. If proof or access
+  is missing, ask before removal.
+- Scripts, templates, OS-specific behavior, and cleanup -> `general-coding.md`; Windows commands -> `windows.md`.
 
 ## Verification
 
