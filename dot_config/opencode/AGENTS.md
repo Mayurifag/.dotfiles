@@ -33,7 +33,8 @@ rules apply to code/tooling work, not merely being in a language's repository.
 - Obsidian, vaults, useful durable knowledge from any conversation -> `obsidian.md`
 - OpenCode config, agents, skills, plugins, MCP, permissions -> `opencode.md`
 - Credentials, password retrieval, secret-safe config/auth inspection, shared sudo entry -> `passwords.md`
-- Performance investigation/optimization -> `performance.md`
+- Performance investigation/optimization and resource-intensive builds, extraction, transfers, or verification ->
+  `performance.md`
 - Tool/app permission grants, executable paths, and shims -> `permissions.md`
 - PR descriptions -> `pr-description.md`
 - Python -> `python.md`

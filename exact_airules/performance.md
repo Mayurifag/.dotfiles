@@ -2,6 +2,10 @@
 
 - When investigating, advising on, or improving performance, reproduce a representative workload and establish a
   baseline when practical. Record the workload, environment, metric, and sample count.
+- Before a substantial build, extraction, transfer, verification, or other resource-intensive task, inspect practical
+  execution paths and likely bottlenecks. Choose the fastest safe option with sufficient capacity; use fast local
+  temporary storage and copy only deliverables to slower removable storage when practical. Tell the user about
+  significant speed, time, or cost tradeoffs before starting.
 - Use a suitable profiler or trace on the actual workload whenever practical, even for recommendations. Start with
   available project/system tools and low-overhead sampling; use timings, metrics, and logs to complement profiles or
   narrow the bottleneck. Distinguish CPU, allocation/GC, I/O, locks/waits, network, rendering, and external services as
