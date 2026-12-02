@@ -3,10 +3,12 @@
 // macOS lid-sleep recovery.
 
 import { randomUUID } from "node:crypto";
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { awakeRpcDefinition } from "../awake-rpc.mjs";
 
 const tickMs = 15_000;
 const graceMs = 60_000;
@@ -18,7 +20,9 @@ const ownerFile = join(
   "awake-pmset-owner",
 );
 const sharedKey = Symbol.for("local.awake.shared");
-const sharedVersion = 6;
+const sharedVersion = 8;
+const readPmset = promisify(execFile);
+const disabledSetting = /SleepDisabled\s+1/;
 const registry = globalThis;
 
 const endEvents = new Set([
@@ -94,14 +98,21 @@ export function createTracker(setActive, now = Date.now, alive = processAlive) {
   const ptyTools = new Map();
 
   const waiting = (sessionID) => (waitCounts.get(sessionID) ?? 0) > 0;
-  const update = () => {
-    const activeSession =
-      [...running].some((sessionID) => !waiting(sessionID)) ||
-      [...heartbeats].some(
-        ([sessionID, seen]) => now() - seen <= graceMs && !waiting(sessionID),
-      );
-    setActive(activeSession || shells.size > 0 || terminals.size > 0);
+  const status = () => {
+    const current = now();
+    const activeSessions = new Set();
+    for (const sessionID of running)
+      if (!waiting(sessionID)) activeSessions.add(sessionID);
+    for (const [sessionID, seen] of heartbeats)
+      if (current - seen <= graceMs && !waiting(sessionID))
+        activeSessions.add(sessionID);
+    for (const sessionID of shells.values()) activeSessions.add(sessionID);
+    return {
+      activeCount: activeSessions.size + terminals.size,
+      waitingCount: waitCounts.size,
+    };
   };
+  const update = () => setActive(status().activeCount > 0);
   const removeWait = (key) => {
     const sessionID = waits.get(key);
     if (!sessionID) return;
@@ -116,6 +127,7 @@ export function createTracker(setActive, now = Date.now, alive = processAlive) {
   const ptyTool = (sessionID, id) => ptyTools.get(sessionID)?.has(id) === true;
 
   return {
+    status,
     started(sessionID) {
       running.add(sessionID);
       heartbeats.delete(sessionID);
@@ -389,7 +401,7 @@ function pmsetOutput(...args) {
 function sleepDisabled() {
   const output = pmsetOutput("-g");
   if (output === undefined) return;
-  return /SleepDisabled\s+1/.test(output);
+  return disabledSetting.test(output);
 }
 
 function disableSleep(value) {
@@ -459,6 +471,7 @@ function createPmset(log) {
   let watchdog;
   let startedAt = 0;
   let bootWarningLogged = false;
+  let limitation;
 
   const recover = () => {
     const value = readOwner(log);
@@ -561,6 +574,7 @@ function createPmset(log) {
       if (watchdog !== current) return;
       watchdog = undefined;
       suppressed = true;
+      limitation = "unavailable";
       log("warn", `lid-sleep watchdog unavailable: ${error.message}`);
       release("watchdog unavailable");
     });
@@ -570,6 +584,7 @@ function createPmset(log) {
       if (owned !== value) return;
       const timedOut = Date.now() - startedAt >= lidMaxMs;
       suppressed = true;
+      limitation = timedOut ? "time-limit" : "unavailable";
       if (!timedOut) log("warn", "lid-sleep watchdog exited unexpectedly");
       release(timedOut ? "time limit" : "watchdog exited");
     });
@@ -578,8 +593,10 @@ function createPmset(log) {
 
   const acquire = () => {
     if (owned || suppressed || !wanted) return;
+    limitation = undefined;
     if (!currentBoot || !currentStart) {
       suppressed = true;
+      limitation = "unavailable";
       if (!bootWarningLogged) {
         bootWarningLogged = true;
         log(
@@ -590,24 +607,34 @@ function createPmset(log) {
       return;
     }
     if (allowed === undefined) {
-      allowed =
-        spawnSync("/usr/bin/sudo", [
-          "-n",
-          "-l",
-          "/usr/bin/pmset",
-          "-a",
-          "disablesleep",
-          "1",
-        ]).status === 0;
+      allowed = [0, 1].every(
+        (value) =>
+          spawnSync("/usr/bin/sudo", [
+            "-n",
+            "-l",
+            "/usr/bin/pmset",
+            "-a",
+            "disablesleep",
+            String(value),
+          ]).status === 0,
+      );
       if (!allowed)
         log(
           "warn",
           "closing the lid will sleep this Mac because pmset permission is unavailable",
         );
     }
-    if (!allowed || !recover()) return;
+    if (!allowed) {
+      limitation = "permission-unavailable";
+      return;
+    }
+    if (!recover()) {
+      limitation = "unavailable";
+      return;
+    }
     const disabled = sleepDisabled();
     if (disabled === undefined) {
+      limitation = "unavailable";
       log("warn", "cannot inspect the current lid-sleep setting");
       return;
     }
@@ -619,11 +646,13 @@ function createPmset(log) {
     } catch (error) {
       if (error.code !== "EEXIST")
         log("warn", `cannot claim lid-sleep ownership: ${error.message}`);
+      limitation = "unavailable";
       return;
     }
     const claimedState = sleepDisabled();
     if (claimedState === undefined) {
       removeOwner(value, log);
+      limitation = "unavailable";
       log("warn", "cannot inspect the claimed lid-sleep setting");
       return;
     }
@@ -632,9 +661,11 @@ function createPmset(log) {
       return;
     }
     owned = value;
+    limitation = undefined;
     startedAt = Date.now();
     launchWatchdog(value);
     if (!disableSleep(1)) {
+      limitation = "unavailable";
       log("warn", "failed to disable lid sleep");
       release("failed to disable lid sleep");
       return;
@@ -655,7 +686,7 @@ function createPmset(log) {
     stop() {
       wanted = false;
       suppressed = false;
-      release("OpenCode is waiting or idle");
+      if (release("OpenCode is waiting or idle")) limitation = undefined;
     },
     tick() {
       if (!wanted) {
@@ -669,12 +700,14 @@ function createPmset(log) {
       if (!owned) return acquire();
       if (Date.now() - startedAt > lidMaxMs) {
         suppressed = true;
+        limitation = "time-limit";
         release("time limit");
         return;
       }
       const battery = pmsetOutput("-g", "batt");
       if (battery === undefined) {
         suppressed = true;
+        limitation = "unavailable";
         release("battery status unavailable");
         return;
       }
@@ -685,8 +718,17 @@ function createPmset(log) {
         percent < lidMinBattery
       ) {
         suppressed = true;
+        limitation = "battery-limit";
         release(`battery at ${percent}%`);
       }
+    },
+    async status() {
+      const { stdout } = await readPmset("/usr/bin/pmset", ["-g"]);
+      return {
+        blocked: disabledSetting.test(stdout),
+        owned: Boolean(owned),
+        limitation,
+      };
     },
     dispose() {
       wanted = false;
@@ -696,8 +738,33 @@ function createPmset(log) {
   };
 }
 
+export function sleepStatus(activity, lid) {
+  if (lid.blocked)
+    return {
+      state: "blocked",
+      reason: !lid.owned
+        ? "external"
+        : activity.activeCount > 0
+          ? "active"
+          : "release-pending",
+      activeCount: activity.activeCount,
+    };
+  if (activity.activeCount > 0)
+    return {
+      state: "allowed",
+      reason: lid.limitation ?? "unavailable",
+      activeCount: activity.activeCount,
+    };
+  return {
+    state: "allowed",
+    reason: activity.waitingCount > 0 ? "waiting" : "idle",
+    activeCount: 0,
+  };
+}
+
 function createShared(log, snapshot) {
-  const hold = createHold([createCaffeinate(log), createPmset(log)]);
+  const pmset = createPmset(log);
+  const hold = createHold([createCaffeinate(log), pmset]);
   const tracker = createTracker((active) => hold.set(active));
   if (snapshot) tracker.hydrate(snapshot.sessionIDs, snapshot.pendingWaits);
   const timer = setInterval(() => {
@@ -709,6 +776,10 @@ function createShared(log, snapshot) {
     version: sharedVersion,
     tracker,
     refs: 0,
+    async status() {
+      const lid = await pmset.status();
+      return sleepStatus(tracker.status(), lid);
+    },
     stop() {
       clearInterval(timer);
       tracker.clear();
@@ -728,6 +799,7 @@ function start(log, snapshot) {
   shared.refs++;
   return {
     tracker: shared.tracker,
+    status: () => shared.status(),
     stop() {
       shared.refs--;
       if (shared.refs > 0) return;
@@ -801,6 +873,15 @@ export default {
         ? undefined
         : await activeSnapshot(ctx, log);
     const awake = start(log, snapshot);
+    let registration;
+    try {
+      const { Rpc } = await import("@opencode/plugin/rpc");
+      registration = await ctx.rpc.register(Rpc.define(awakeRpcDefinition), {
+        status: async () => awake.status(),
+      });
+    } catch (error) {
+      log("warn", `status RPC unavailable: ${String(error)}`);
+    }
     const controller = new AbortController();
     void (async () => {
       try {
@@ -814,9 +895,13 @@ export default {
           log("warn", `event stream closed: ${String(error)}`);
       }
     })();
-    return () => {
+    return async () => {
       controller.abort();
-      awake.stop();
+      try {
+        await registration?.dispose();
+      } finally {
+        awake.stop();
+      }
     };
   },
 };

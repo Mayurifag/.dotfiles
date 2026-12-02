@@ -16,6 +16,15 @@
     "-makcimbx.opencode-pty",
     "./tui-plugins/mcp-retry",
     "./tui-plugins/context-warning",
+    {{- if eq .chezmoi.os "darwin" }}
+    "./tui-plugins/awake-status",
+    {{- end }}
+    {
+      "package": "github:theWituch/opencode-git-sidebar#39bd3d3669594be89adafd92a029071185b03a23",
+      "options": {
+        "showCommits": false
+      }
+    },
     "./tui-plugins/codex-usage",
     {{- if ne .chezmoi.os "darwin" }}
     "./tui-plugins/yakuake-status",

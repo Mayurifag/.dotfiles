@@ -4,6 +4,9 @@
   its writing rules and dictionary. Use short sentences, active voice, and consistent terms. Use the imperative in
   procedures. Apply these clarity principles in other languages.
 - For other prose, match the audience, language, purpose, and existing voice. Use concrete details and natural phrasing.
+- When writing to public communities, open-source maintainers, or unpaid volunteers, use a friendly, non-demanding tone.
+  Keep requests concise and focused. Ask for help; do not assign work, interrogate, imply urgency, or suggest that a
+  response or fix is owed.
 - Remove empty introductions/conclusions, generic praise, inflated claims, bureaucratic/sales jargon, filler, buzzwords,
   formulaic contrasts, repetitive transitions/patterns, forced lists, and decorative punctuation.
 - In Russian, prefer finite verbs over participial/adverbial-participial phrases and excessive verbal nouns, unless

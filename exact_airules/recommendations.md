@@ -2,6 +2,9 @@
 
 - Before you recommend an option, verify facts that can change against current sources. Check the date, version, and
   region where relevant. Use primary sources for facts such as price, availability, and compatibility.
+- For software recommendations, distinguish distribution source, installation method, runtime dependency, and service
+  compatibility. Do not use ambiguous labels such as “GitHub-only”; state the exact constraint, such as “distributed
+  from GitHub and not published on npm.”
 - For a local recommendation, load `obsidian.md` and search the verified vault for recent current-location or trip notes
   before asking where to search. Use dated location evidence only when no later departure or conflict exists; otherwise
   ask. Send only the minimum location granularity needed to external services; never send a residence address unless the
