@@ -18,7 +18,7 @@ const ownerFile = join(
   "awake-pmset-owner",
 );
 const sharedKey = Symbol.for("local.awake.shared");
-const sharedVersion = 4;
+const sharedVersion = 6;
 const registry = globalThis;
 
 const endEvents = new Set([
@@ -662,7 +662,10 @@ function createPmset(log) {
         if (owned) release("OpenCode is waiting or idle");
         return;
       }
-      if (suppressed) return;
+      if (suppressed) {
+        if (owned) release("retry after failed lid-sleep restoration");
+        return;
+      }
       if (!owned) return acquire();
       if (Date.now() - startedAt > lidMaxMs) {
         suppressed = true;
@@ -790,6 +793,7 @@ async function activeSnapshot(ctx, log) {
 export default {
   id: "local.awake",
   async setup(ctx) {
+    if (process.platform !== "darwin") return;
     const log = (level, message) => console[level](`[local.awake] ${message}`);
     const shared = registry[sharedKey];
     const snapshot =

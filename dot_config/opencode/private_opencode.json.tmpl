@@ -66,6 +66,9 @@
   },
   "plugins": [
     "@makcimbx/opencode-pty@0.6.1",
+    {{- if eq .chezmoi.os "linux" }}
+    "opencode-awake@0.1.0",
+    {{- end }}
     {
       "package": "@jakedowns/progress-tool-opencode-plugin@2.28.1",
       "options": {
