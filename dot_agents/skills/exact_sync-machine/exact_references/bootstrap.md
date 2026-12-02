@@ -122,6 +122,7 @@ chezmoi apply --parent-dirs "$HOME/.config/opencode/opencode.json" `
   "$HOME/.agents/skills/sync-machine/references/bootstrap.md" `
   "$HOME/.agents/skills/sync-machine/scripts/sync_state.py" `
   "$HOME/.local/espanso_managed_bins/sync-machine-runner.ps1" `
+  "$HOME/Documents/PowerShell/DotfilesProfile.psm1" `
   "$HOME/Documents/PowerShell/Microsoft.PowerShell_profile.ps1" "$HOME/.bashrc"
 if ($LASTEXITCODE -ne 0) { throw 'Chezmoi apply failed' }
 & "$HOME/.local/espanso_managed_bins/sync-machine-runner.ps1" launch

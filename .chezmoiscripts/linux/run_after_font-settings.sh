@@ -2,6 +2,8 @@
 
 set -eu
 
+echo '[chezmoi] running linux/font-settings'
+
 # Set only font keys; KDE and GTK keep ownership of unrelated desktop settings.
 kwriteconfig6 --file kdeglobals --group General --key XftAntialias --type bool true
 kwriteconfig6 --file kdeglobals --group General --key XftHintStyle hintfull

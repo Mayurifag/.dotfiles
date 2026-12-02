@@ -24,4 +24,5 @@
 .local/state/dev-cleanup/latest.log
 .local/state/opencode/iterm-tabs.json
 Library/LaunchAgents/local.dev-cleanup.plist
+Library/Services/PNG to ICNS.workflow
 .config/waystt/.env

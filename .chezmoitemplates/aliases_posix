@@ -25,6 +25,14 @@ alias {{ $aliasName }}='{{ $data.cmd }}'
 {{- end }}
 {{- end }}
 
+cz_apply_files() {
+  printf '%s\n' '[czapply] Checking pending setup scripts...'
+  chezmoi status --include=scripts --verbose=false --debug=false || return
+  printf '%s\n' '[czapply] Applying dotfiles and setup scripts...'
+  chezmoi apply --verbose=false --debug=false || return
+  printf '%s\n' '[czapply] Apply complete. Reloading shell configuration...'
+}
+
 gp() {
   local branch
   branch=$(git symbolic-ref --short HEAD)

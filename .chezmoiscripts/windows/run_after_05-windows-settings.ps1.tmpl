@@ -1,9 +1,13 @@
 $ErrorActionPreference = 'Stop'
 
+Write-Host '[chezmoi] running windows/settings'
+
 [Environment]::SetEnvironmentVariable('GH_TELEMETRY', 'false', 'User')
 
 $attachmentManager = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'
-New-Item -Path $attachmentManager -Force | Out-Null
+if (-not (Test-Path -LiteralPath $attachmentManager)) {
+    New-Item -Path $attachmentManager | Out-Null
+}
 New-ItemProperty -Path $attachmentManager -Name 'SaveZoneInformation' -PropertyType DWord -Value 1 -Force | Out-Null
 
 $imeConfig = Join-Path '{{ .chezmoi.sourceDir | replace "'" "''" }}' 'windows\ime-mode-persistence.reg'
@@ -15,21 +19,17 @@ $qBittorrentConfig = Join-Path $env:APPDATA 'qBittorrent\qBittorrent.ini'
 $qBittorrentDirectory = Split-Path -Parent $qBittorrentConfig
 New-Item -ItemType Directory -Path $qBittorrentDirectory -Force | Out-Null
 
-if (Test-Path -LiteralPath $qBittorrentConfig) {
-    $config = Get-Content -LiteralPath $qBittorrentConfig -Raw
-}
-else {
-    $config = ''
-}
+$original = if (Test-Path -LiteralPath $qBittorrentConfig) { [IO.File]::ReadAllText($qBittorrentConfig) } else { '' }
+$config = $original
 
 if ($config -match '(?m)^Advanced\\markOfTheWeb=') {
-    $config = $config -replace '(?m)^Advanced\\markOfTheWeb=.*$', 'Advanced\markOfTheWeb=false'
+    $config = $config -replace '(?m)^Advanced\\markOfTheWeb=[^\r\n]*', 'Advanced\markOfTheWeb=false'
 }
-elseif ($config -match '(?m)^\[Preferences\]$') {
-    $config = $config -replace '(?m)^(\[Preferences\])$', "`$1`r`nAdvanced\markOfTheWeb=false"
+elseif ($config -match '(?m)^\[Preferences\](?=\r?$)') {
+    $config = $config -replace '(?m)^\[Preferences\](?=\r?$)', "[Preferences]`r`nAdvanced\markOfTheWeb=false"
 }
 else {
     $config = "$config`r`n[Preferences]`r`nAdvanced\markOfTheWeb=false`r`n"
 }
 
-[System.IO.File]::WriteAllText($qBittorrentConfig, $config)
+if ($config -cne $original) { [IO.File]::WriteAllText($qBittorrentConfig, $config) }

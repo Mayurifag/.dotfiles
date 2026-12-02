@@ -1,0 +1,163 @@
+{{- /* chezmoi:template:line-endings lf */ -}}
+
+# === PATH Additions ===
+if ($env:_PROFILE_LOADED) {
+    foreach ($dir in '.cargo\bin', '.local\espanso_managed_bins', '.local\bin') {
+        $pathEntry = Join-Path $env:USERPROFILE $dir
+        if ((Test-Path $pathEntry) -and ($env:PATH -split ';') -notcontains $pathEntry) {
+            $env:PATH = "$pathEntry;$env:PATH"
+        }
+    }
+} else {
+    $env:PATH = "$env:USERPROFILE\.local\bin;$env:USERPROFILE\.local\espanso_managed_bins;$env:USERPROFILE\.cargo\bin;$env:PATH"
+}
+$env:_PROFILE_LOADED = '1'
+
+$script:_isInteractiveShell = try {
+    [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
+} catch { $true }
+
+if ($script:_isInteractiveShell) {
+    # Mirror zsh editor-style selection using PSReadLine's native widgets.
+    Set-PSReadLineKeyHandler -Chord Ctrl+a -Function SelectAll
+    Set-PSReadLineKeyHandler -Chord Shift+LeftArrow -Function SelectBackwardChar
+    Set-PSReadLineKeyHandler -Chord Shift+RightArrow -Function SelectForwardChar
+    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+LeftArrow -Function SelectBackwardWord
+    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+RightArrow -Function SelectNextWord
+    Set-PSReadLineKeyHandler -Chord Shift+Home -Function SelectBackwardsLine
+    Set-PSReadLineKeyHandler -Chord Shift+End -Function SelectLine
+    Set-PSReadLineKeyHandler -Chord Ctrl+Backspace -Function BackwardKillWord
+    Set-PSReadLineKeyHandler -Chord Ctrl+Delete -Function KillWord
+    Set-PSReadLineKeyHandler -Chord Ctrl+c -Function CopyOrCancelLine
+    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+c -Function Copy
+    Set-PSReadLineKeyHandler -Chord Ctrl+x -Function Cut
+    Set-PSReadLineKeyHandler -Chord Ctrl+v -Function Paste
+    Set-PSReadLineKeyHandler -Chord Ctrl+z -Function Undo
+    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+z -Function Redo
+}
+
+# === Default directory ===
+# On a fresh tab WT starts in System32; navigate to Code instead
+if ((Get-Location).Path -eq "$env:SystemRoot\System32") { Set-Location ~\Code }
+
+# === Tool Activation (cached for speed) ===
+$_cacheDir = "$env:LOCALAPPDATA\shell-cache"
+if (-not (Test-Path $_cacheDir)) { New-Item -ItemType Directory -Path $_cacheDir -Force | Out-Null }
+
+if ($script:_isInteractiveShell) {
+    function _CachedInit([string]$name, [scriptblock]$generator) {
+        $cache = "$_cacheDir\$name.ps1"
+        $exePath = (Get-Command $name -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue)?.Source
+        if (-not $exePath) { return }
+
+        # Winget links keep their timestamp when the underlying executable changes.
+        $exeFile = Get-Item -LiteralPath $exePath
+        $exeFile = $exeFile.ResolveLinkTarget($true) ?? $exeFile
+        $cacheKey = "# shell-cache: $($exeFile.FullName)|$($exeFile.Length)|$($exeFile.LastWriteTimeUtc.Ticks)"
+        if ($name -eq 'mise') { $cacheKey += '|clean-env-v1' }
+        $useCache = (Test-Path $cache) -and (Get-Content -LiteralPath $cache -TotalCount 1) -eq $cacheKey
+        if (-not $useCache) {
+            $content = & $generator $exePath
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($content)) {
+                Write-Warning "Could not initialize $name. No new shell cache was written."
+                return
+            }
+            @($cacheKey; $content) | Set-Content -LiteralPath $cache -ErrorAction Stop
+        }
+
+        try {
+            . $cache
+        } catch {
+            Write-Warning "Could not load ${cache}: $_"
+            Remove-Item -LiteralPath $cache -Force
+        }
+    }
+
+    # mise — version manager
+    . _CachedInit 'mise' {
+        # Do not cache deactivation commands generated from an already-active parent shell.
+        $savedMiseDiff = $env:__MISE_DIFF
+        try {
+            Remove-Item Env:\__MISE_DIFF -ErrorAction SilentlyContinue
+            & $args[0] activate pwsh
+        } finally {
+            if ($null -ne $savedMiseDiff) { $env:__MISE_DIFF = $savedMiseDiff }
+        }
+    }
+
+    # starship — cross-shell prompt
+    $previousPrompt = $function:prompt
+    . _CachedInit 'starship' { & $args[0] init powershell --print-full-init }
+    if ($function:prompt -ne $previousPrompt) {
+        Remove-Variable __zoxide_hooked -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    # zoxide — smart cd
+    . _CachedInit 'zoxide' { & $args[0] init powershell }
+
+    Remove-Item -Path Function:\_CachedInit -ErrorAction SilentlyContinue
+}
+
+# === OSC 9;9 — report CWD to terminal (enables new-tab-in-same-dir) ===
+if ($script:_isInteractiveShell) {
+    function global:Invoke-Starship-PreCommand {
+        $loc = $executionContext.SessionState.Path.CurrentLocation
+        if ($loc.Provider.Name -eq 'FileSystem') {
+            $path = $loc.ProviderPath
+            $title = $path
+            if ($path -eq $HOME) {
+                $title = '~'
+            } elseif ($path.StartsWith("$HOME\", [System.StringComparison]::OrdinalIgnoreCase)) {
+                $title = "~$($path.Substring($HOME.Length))"
+            }
+            [System.Console]::Write("`e]0;$title`a`e]1;$title`a`e]2;$title`a")
+            [System.Console]::Write("`e]9;9;$path`a")
+        }
+    }
+}
+
+# === Smart cd (falls back to zoxide, like zsh) ===
+function cd {
+    if ($args.Count -eq 0) {
+        if (Get-Command __zoxide_zi -CommandType Function -ErrorAction SilentlyContinue) { __zoxide_zi } else { Set-Location ~ }
+        return
+    }
+
+    try {
+        Set-Location @args -ErrorAction Stop
+    } catch {
+        if (-not (Get-Command __zoxide_bin -CommandType Function -ErrorAction SilentlyContinue)) {
+            Write-Error "cd: no such file or directory: $($args -join ' ')"
+            return
+        }
+
+        # Tab-completion may prepend .\  — strip it so zoxide can match
+        $zArgs = @($args | ForEach-Object { if ($_ -is [string]) { $_ -replace '^\.[\\/]', '' -replace '[\\/]+$', '' } else { $_ } })
+        $current = __zoxide_pwd
+        $exclude = if ($null -ne $current) { @('--exclude', $current) } else { @() }
+        $target = __zoxide_bin query @exclude -- @zArgs 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Set-Location -LiteralPath $target
+        } else {
+            Write-Error "cd: no such file or directory: $($args -join ' ')"
+        }
+    }
+}
+
+function gcd {
+    param([Parameter(Position = 0)][string]$Repo)
+    $dir = clone-repo.cmd $Repo
+    if ($LASTEXITCODE -eq 0) { Set-Location -LiteralPath $dir }
+}
+
+# === Aliases ===
+{{ template "aliases_ps1" . }}
+# python3 → Windows App Execution Alias is a Store stub; point it at the real python
+Set-Alias python3 python
+
+function czcd { Set-Location (chezmoi source-path) }
+Set-Alias -Name cdcz -Value czcd
+
+Remove-Variable _cacheDir -ErrorAction SilentlyContinue
+Remove-Variable _isInteractiveShell -ErrorAction SilentlyContinue
+Export-ModuleMember -Function * -Alias *

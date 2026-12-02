@@ -21,29 +21,16 @@ $darkBoxSource = Join-Path $darkBoxRepo "dark-box.lua"
 $darkBoxTarget = Join-Path $env:USERPROFILE ".config\mpv\scripts\dark-box.lua"
 
 if (-not (Test-Path $darkBoxRepo)) {
-    $codeDir = Split-Path $darkBoxRepo -Parent
-    if (-not (Test-Path $codeDir)) { New-Item -ItemType Directory -Force -Path $codeDir | Out-Null }
+    New-Item -ItemType Directory -Force -Path (Split-Path $darkBoxRepo -Parent) -ErrorAction Stop | Out-Null
     Write-Host "[mpv-dark-box] Cloning into $darkBoxRepo"
     git clone --depth 1 https://github.com/Mayurifag/mpv-dark-box.git $darkBoxRepo
+    if ($LASTEXITCODE -ne 0) { throw "[mpv-dark-box] Clone failed: $darkBoxRepo" }
 }
 
-if (Test-Path $darkBoxSource) {
-    $needLink = $true
-    if (Test-Path $darkBoxTarget) {
-        $item = Get-Item $darkBoxTarget -Force
-        if ($item.LinkType -eq 'SymbolicLink' -and $item.Target -contains $darkBoxSource) {
-            $needLink = $false
-        } else {
-            Remove-Item -Path $darkBoxTarget -Force
-        }
-    }
-    if ($needLink) {
-        Write-Host "[mpv-dark-box] Symlink: $darkBoxTarget -> $darkBoxSource"
-        cmd /c mklink "$darkBoxTarget" "$darkBoxSource" | Out-Null
-        if (-not (Test-Path $darkBoxTarget)) {
-            Write-Host "[mpv-dark-box] ERROR: symlink failed (need Dev Mode or admin)" -ForegroundColor Red
-        }
-    }
-} else {
-    Write-Host "[mpv-dark-box] WARNING: $darkBoxSource missing - clone may have failed" -ForegroundColor Yellow
+if (-not (Test-Path -LiteralPath $darkBoxSource -PathType Leaf)) {
+    throw "[mpv-dark-box] Source file missing: $darkBoxSource"
 }
+$item = Get-Item -LiteralPath $darkBoxTarget -Force -ErrorAction SilentlyContinue
+if ($item.LinkType -eq 'SymbolicLink' -and $item.Target -contains $darkBoxSource) { return }
+if ($item) { throw "[mpv-dark-box] Cannot install: $darkBoxTarget already exists." }
+New-Item -ItemType SymbolicLink -Path $darkBoxTarget -Target $darkBoxSource -ErrorAction Stop | Out-Null

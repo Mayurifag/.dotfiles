@@ -1,173 +1,20 @@
 {{- /* chezmoi:template:line-endings lf */ -}}
-{{- /* Microsoft.PowerShell_profile.ps1 — managed by chezmoi; edit source at */ -}}
-{{- /* Documents/PowerShell/Microsoft.PowerShell_profile.ps1.tmpl */ -}}
-
-# === Environment Variables ===
 {{ template "env_vars_ps1" . }}
-# === PATH Additions ===
-function _PrependToPath([string]$dir) {
-    if ([string]::IsNullOrWhiteSpace($dir) -or -not (Test-Path $dir)) { return }
-    if (($env:PATH -split ';') -contains $dir) { return }
-    $env:PATH = "$dir;$env:PATH"
+
+if (Get-Module DotfilesProfile) { Remove-Module DotfilesProfile -ErrorAction Stop }
+foreach ($aliasName in 'cd', 'rm', 'ls', 'gp') {
+    Remove-Alias -Name $aliasName -Scope Global -Force -ErrorAction SilentlyContinue
 }
+Import-Module (Join-Path $PSScriptRoot 'DotfilesProfile.psm1') -Global -DisableNameChecking -ErrorAction Stop
 
-# Cold start: skip dedup work. Re-source (czapply): dedup to avoid stacking.
-if ($env:_PROFILE_LOADED) {
-    _PrependToPath "$env:USERPROFILE\.cargo\bin"
-    _PrependToPath "$env:USERPROFILE\.local\espanso_managed_bins"
-    _PrependToPath "$env:USERPROFILE\.local\bin"
-} else {
-    $env:PATH = "$env:USERPROFILE\.local\bin;$env:USERPROFILE\.local\espanso_managed_bins;$env:USERPROFILE\.cargo\bin;$env:PATH"
+function global:czapply {
+    Write-Host '[czapply] Checking pending setup scripts...'
+    chezmoi status --include=scripts --verbose=false --debug=false
+    if ($LASTEXITCODE -ne 0) { throw "chezmoi status failed (exit $LASTEXITCODE)." }
+    Write-Host '[czapply] Applying dotfiles and setup scripts...'
+    chezmoi apply --verbose=false --debug=false
+    if ($LASTEXITCODE -ne 0) { throw "chezmoi apply failed (exit $LASTEXITCODE)." }
+    Write-Host '[czapply] Apply complete. Reloading shell configuration...'
+    if (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts) { . $PROFILE.CurrentUserAllHosts }
+    . $PROFILE
 }
-$env:_PROFILE_LOADED = '1'
-
-$script:_isInteractiveShell = try {
-    [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
-} catch { $true }
-$script:_hasZoxide = $null -ne (Get-Command zoxide -ErrorAction SilentlyContinue)
-
-if ($script:_isInteractiveShell) {
-    # Mirror zsh editor-style selection using PSReadLine's native widgets.
-    Set-PSReadLineKeyHandler -Chord Ctrl+a -Function SelectAll
-    Set-PSReadLineKeyHandler -Chord Shift+LeftArrow -Function SelectBackwardChar
-    Set-PSReadLineKeyHandler -Chord Shift+RightArrow -Function SelectForwardChar
-    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+LeftArrow -Function SelectBackwardWord
-    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+RightArrow -Function SelectNextWord
-    Set-PSReadLineKeyHandler -Chord Shift+Home -Function SelectBackwardsLine
-    Set-PSReadLineKeyHandler -Chord Shift+End -Function SelectLine
-    Set-PSReadLineKeyHandler -Chord Ctrl+Backspace -Function BackwardKillWord
-    Set-PSReadLineKeyHandler -Chord Ctrl+Delete -Function KillWord
-    Set-PSReadLineKeyHandler -Chord Ctrl+c -Function CopyOrCancelLine
-    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+c -Function Copy
-    Set-PSReadLineKeyHandler -Chord Ctrl+x -Function Cut
-    Set-PSReadLineKeyHandler -Chord Ctrl+v -Function Paste
-    Set-PSReadLineKeyHandler -Chord Ctrl+z -Function Undo
-    Set-PSReadLineKeyHandler -Chord Ctrl+Shift+z -Function Redo
-}
-
-# === Default directory ===
-# On a fresh tab WT starts in System32; navigate to Code instead
-if ((Get-Location).Path -eq "$env:SystemRoot\System32") { Set-Location ~\Code }
-
-# === Tool Activation (cached for speed) ===
-$_cacheDir = "$env:LOCALAPPDATA\shell-cache"
-if (-not (Test-Path $_cacheDir)) { New-Item -ItemType Directory -Path $_cacheDir -Force | Out-Null }
-
-if ($script:_isInteractiveShell) {
-    function _CachedInit([string]$name, [string]$exe, [scriptblock]$generator) {
-        $cache = "$_cacheDir\$name.ps1"
-        $exePath = (Get-Command $exe -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue)?.Source
-        if (-not $exePath) { return }
-
-        # Winget links keep their timestamp when the underlying executable changes.
-        $exeFile = Get-Item -LiteralPath $exePath
-        $exeFile = $exeFile.ResolveLinkTarget($true) ?? $exeFile
-        $cacheKey = "# shell-cache: $($exeFile.FullName)|$($exeFile.Length)|$($exeFile.LastWriteTimeUtc.Ticks)"
-        if ($name -eq 'mise') { $cacheKey += '|clean-env-v1' }
-        $useCache = (Test-Path $cache) -and (Get-Content -LiteralPath $cache -TotalCount 1) -eq $cacheKey
-        if (-not $useCache) {
-            $content = & $generator 2>$null
-            if (-not [string]::IsNullOrWhiteSpace($content)) {
-                @($cacheKey; $content) | Set-Content -Path $cache -Force
-                $useCache = $true
-            }
-        }
-
-        if ($useCache) {
-            try {
-                . $cache
-            } catch {
-                Remove-Item -Path $cache -Force -ErrorAction SilentlyContinue
-            }
-        }
-    }
-
-    # mise — version manager
-    _CachedInit 'mise' 'mise' {
-        # Do not cache deactivation commands generated from an already-active parent shell.
-        $savedMiseDiff = $env:__MISE_DIFF
-        try {
-            Remove-Item Env:\__MISE_DIFF -ErrorAction SilentlyContinue
-            & mise activate pwsh
-        } finally {
-            if ($null -ne $savedMiseDiff) { $env:__MISE_DIFF = $savedMiseDiff }
-        }
-    }
-
-    # starship — cross-shell prompt
-    _CachedInit 'starship' 'starship' { starship init powershell --print-full-init }
-
-    # zoxide — smart cd
-    _CachedInit 'zoxide' 'zoxide' { zoxide init powershell }
-
-    Remove-Item -Path Function:\_CachedInit -ErrorAction SilentlyContinue
-}
-
-Remove-Item -Path Function:\_PrependToPath -ErrorAction SilentlyContinue
-
-# === OSC 9;9 — report CWD to terminal (enables new-tab-in-same-dir) ===
-if ($script:_isInteractiveShell) {
-    function global:Invoke-Starship-PreCommand {
-        $loc = $executionContext.SessionState.Path.CurrentLocation
-        if ($loc.Provider.Name -eq 'FileSystem') {
-            $path = $loc.ProviderPath
-            $title = $path
-            if ($path -eq $HOME) {
-                $title = '~'
-            } elseif ($path.StartsWith("$HOME\", [System.StringComparison]::OrdinalIgnoreCase)) {
-                $title = "~$($path.Substring($HOME.Length))"
-            }
-            [System.Console]::Write("`e]0;$title`a`e]1;$title`a`e]2;$title`a")
-            [System.Console]::Write("`e]9;9;$path`a")
-        }
-    }
-}
-
-# === Smart cd (falls back to zoxide, like zsh) ===
-# Aliases take precedence over functions in PowerShell — must remove the built-in 'cd' alias first.
-Remove-Item Alias:cd -Force -ErrorAction SilentlyContinue
-function cd {
-    if ($args.Count -eq 0) {
-        if ($script:_hasZoxide) { zi } else { Set-Location ~ }
-        return
-    }
-
-    try {
-        Set-Location @args -ErrorAction Stop
-    } catch {
-        if (-not $script:_hasZoxide) {
-            Write-Error "cd: no such file or directory: $($args -join ' ')"
-            return
-        }
-
-        # Tab-completion may prepend .\  — strip it so zoxide can match
-        $zArgs = @($args | ForEach-Object { if ($_ -is [string]) { $_ -replace '^\.[\\/]', '' -replace '[\\/]+$', '' } else { $_ } })
-        $current = __zoxide_pwd
-        $exclude = if ($null -ne $current) { @('--exclude', $current) } else { @() }
-        $target = __zoxide_bin query @exclude -- @zArgs 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            Set-Location -LiteralPath $target
-        } else {
-            Write-Error "cd: no such file or directory: $($args -join ' ')"
-        }
-    }
-}
-
-function gcd {
-    param([Parameter(Position = 0)][string]$Repo)
-    $dir = clone-repo.cmd $Repo
-    if ($LASTEXITCODE -eq 0) { Set-Location -LiteralPath $dir }
-}
-
-# === Aliases ===
-{{ template "aliases_ps1" . }}
-# python3 → Windows App Execution Alias is a Store stub; point it at the real python
-Set-Alias python3 python
-
-# chezmoi apply — re-sources the profile automatically after apply
-function czapply { Write-Host "edited a file directly? run: czsrc ~/.thatfile"; chezmoi apply -v; . $PROFILE }
-function czcd { Set-Location (chezmoi source-path) }
-Set-Alias -Name cdcz -Value czcd
-
-Remove-Variable _cacheDir -ErrorAction SilentlyContinue
-Remove-Variable _isInteractiveShell -ErrorAction SilentlyContinue

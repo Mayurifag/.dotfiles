@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
+Write-Host '[chezmoi] running windows/batteryhub'
+
 $package = 'github:Kjerne/KJ-BatteryHub'
 & mise --cd $HOME install --yes $package
 $directory = (& mise --cd $HOME where $package).Trim()

@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $mise = Get-Command mise -CommandType Application -ErrorAction SilentlyContinue
 if (-not $mise) { return }
 
+Write-Host '[chezmoi] running windows/vicinae-shortcuts'
 $installDir = & $mise.Source where --cd $HOME 'github:vicinaehq/vicinae' 2>$null
 if ($LASTEXITCODE -ne 0) { return }
 $server = Join-Path $installDir 'bin\vicinae-server.exe'

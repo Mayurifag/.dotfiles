@@ -62,6 +62,6 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # === Aliases ===
 {{ template "aliases_posix" . }}
-alias czapply='echo "edited a file directly? run: czsrc ~/.thatfile" && chezmoi apply -v && source ~/.bashrc'
+alias czapply='cz_apply_files && source "$HOME/.bashrc"'
 alias czcd='cd "$(chezmoi source-path)"'
 alias cdcz='czcd'

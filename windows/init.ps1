@@ -115,7 +115,7 @@ $ps7Profile = "$env:USERPROFILE\Documents\PowerShell\Microsoft.PowerShell_profil
 $profileDir = Split-Path -Parent $ps7Profile
 if (!(Test-Path $profileDir)) { New-Item -ItemType Directory -Path $profileDir -Force | Out-Null }
 $miseLine = 'mise activate pwsh | Out-String | Invoke-Expression'
-if (!(Test-Path $ps7Profile) -or !(Select-String -Path $ps7Profile -Pattern 'mise activate pwsh' -Quiet)) {
+if (!(Test-Path $ps7Profile) -or !(Select-String -Path $ps7Profile -Pattern 'mise activate pwsh', 'DotfilesProfile\.psm1' -Quiet)) {
   Add-Content -Path $ps7Profile -Value $miseLine
 }
 

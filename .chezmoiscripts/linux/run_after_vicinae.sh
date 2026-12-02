@@ -3,6 +3,8 @@ set -eu
 
 command -v vicinae >/dev/null 2>&1 || exit 0
 
+echo '[chezmoi] running linux/vicinae'
+
 systemctl --user daemon-reload
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/vicinae"
 mkdir -p "$state_dir"
@@ -34,30 +36,23 @@ kwriteconfig6 --file kglobalshortcutsrc --group services --group vicinae-toggle.
 kwriteconfig6 --file kglobalshortcutsrc --group services --group vicinae-ai-chat.desktop --key _launch 'Alt+Space'
 kwriteconfig6 --file kglobalshortcutsrc --group services --group vicinae-helium.desktop --key _launch 'Meta+X'
 
+global_shortcut() {
+  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"
+}
+
+register_launcher() {
+  desktop=$1 title=$2 key=$3
+  global_shortcut doRegister as 4 "$desktop" _launch "$title" "$title"
+  global_shortcut setShortcut asaiu 4 "$desktop" _launch "$title" "$title" 1 "$key" 6
+  test "$(global_shortcut action i "$key")" = "as 4 \"$desktop\" \"_launch\" \"$title\" \"$title\""
+}
+
 if busctl --user status org.kde.kglobalaccel >/dev/null 2>&1; then
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai \
+  global_shortcut setForeignShortcut asai \
     4 org.kde.krunner.desktop _launch KRunner KRunner 2 150994993 16777362
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai \
+  global_shortcut setForeignShortcut asai \
     4 vicinae.desktop toggle Vicinae 'Toggle Vicinae Window' 0
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel doRegister as \
-    4 vicinae-toggle.desktop _launch 'Toggle Vicinae' 'Toggle Vicinae'
-  # Qt Meta+Space; flags 6 set the shortcut and activate it without loading old keys.
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setShortcut asaiu \
-    4 vicinae-toggle.desktop _launch 'Toggle Vicinae' 'Toggle Vicinae' 1 268435488 6
-  test "$(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel action i 268435488)" = \
-    'as 4 "vicinae-toggle.desktop" "_launch" "Toggle Vicinae" "Toggle Vicinae"'
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel doRegister as \
-    4 vicinae-ai-chat.desktop _launch 'Vicinae Quick AI' 'Vicinae Quick AI'
-  # Qt Alt+Space; flags 6 set the shortcut and activate it without loading old keys.
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setShortcut asaiu \
-    4 vicinae-ai-chat.desktop _launch 'Vicinae Quick AI' 'Vicinae Quick AI' 1 134217760 6
-  test "$(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel action i 134217760)" = \
-    'as 4 "vicinae-ai-chat.desktop" "_launch" "Vicinae Quick AI" "Vicinae Quick AI"'
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel doRegister as \
-    4 vicinae-helium.desktop _launch 'Open Helium' 'Open Helium'
-  # Qt Meta+X; flags 6 set the shortcut and activate it without loading old keys.
-  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setShortcut asaiu \
-    4 vicinae-helium.desktop _launch 'Open Helium' 'Open Helium' 1 268435544 6
-  test "$(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel action i 268435544)" = \
-    'as 4 "vicinae-helium.desktop" "_launch" "Open Helium" "Open Helium"'
+  register_launcher vicinae-toggle.desktop 'Toggle Vicinae' 268435488
+  register_launcher vicinae-ai-chat.desktop 'Vicinae Quick AI' 134217760
+  register_launcher vicinae-helium.desktop 'Open Helium' 268435544
 fi
