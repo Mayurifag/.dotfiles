@@ -1,0 +1,3 @@
+# Android package ID, original release URL, and optional APK filename regex.
+dev.bikram.obtainx https://github.com/bikram-agarwal/ObtainX/releases/tag/v2.35.01
+com.sukisu.nova https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0 -arm64-v8a-release\.apk$

@@ -1,0 +1,5 @@
+# Android package ID and Play Store title. Separate alternate localized titles with |.
+com.google.android.apps.walletnfcrel Google Wallet|Google Кошелек|Google Кошелёк
+eu.opencloud.android OpenCloud
+gr.nikolasspyr.integritycheck Play Integrity API Checker
+org.localsend.localsend_app LocalSend: Transfer Files

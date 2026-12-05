@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.parse import quote
+
+STORE = "com.android.vending"
+CONFIG = Path(__file__).resolve().parent
+OBTAINX = "dev.bikram.obtainx"
+OBTAINX_REPO = "bikram-agarwal/ObtainX"
+
+
+def read_apps(file):
+    apps = {}
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        package, separator, labels = line.strip().partition(" ")
+        labels = labels.strip()
+        if (
+            not separator
+            or not re.fullmatch(r"[A-Za-z]\w*(?:\.[A-Za-z]\w*)+", package, re.ASCII)
+            or not labels
+            or package in apps
+        ):
+            raise ValueError(f"{file}:{number}: invalid or duplicate entry")
+        apps[package] = labels
+    return apps
+
+
+def install_button(dump, titles):
+    end = "</hierarchy>"
+    if end not in dump:
+        return None
+    root = ET.fromstring(dump[: dump.index(end) + len(end)])
+    nodes = [node for node in root.iter("node") if node.get("package") == STORE]
+    if not any(
+        titles.intersection((n.get("text"), n.get("content-desc"))) for n in nodes
+    ):
+        return None
+    boxes = {
+        n.get("bounds", "")
+        for n in nodes
+        if n.get("enabled") == "true"
+        and {"Install", "Установить"}.intersection(
+            (n.get("text"), n.get("content-desc"))
+        )
+    }
+    if len(boxes) != 1:
+        return None
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", boxes.pop())
+    if match:
+        x, y, right, bottom = map(int, match.groups())
+        if right > x and bottom > y:
+            return str((x + right) // 2), str((y + bottom) // 2)
+    return None
+
+
+def install_play(adb, user):
+    apps = read_apps(CONFIG / "google-play.txt")
+
+    def installed():
+        output = adb("shell", "pm", "list", "packages", "-i", "--user", user)
+        return dict(
+            re.findall(r"^package:(\S+)\s+installer=(\S+)", output, re.MULTILINE)
+        )
+
+    packages = installed()
+    if STORE not in packages:
+        raise ValueError("Google Play Store is missing.")
+    for package, labels in apps.items():
+        titles = {label.strip() for label in labels.split("|") if label.strip()}
+        if package in packages:
+            print(f"Present: {package} ({packages[package]})")
+            continue
+        print(f"Installing: {package}", flush=True)
+        adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        adb(
+            "shell",
+            "am",
+            "start",
+            "--user",
+            user,
+            "-W",
+            "-a",
+            "android.intent.action.VIEW",
+            "-d",
+            f"market://details?id={package}",
+            "-p",
+            STORE,
+        )
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            button = install_button(
+                adb("exec-out", "uiautomator", "dump", "/dev/tty"), titles
+            )
+            if button:
+                adb("shell", "input", "tap", *button)
+                break
+            time.sleep(1)
+        else:
+            raise ValueError(
+                f"{package}: no matching Play listing with an Install button. Check the phone, then rerun."
+            )
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            packages = installed()
+            if package in packages:
+                if packages[package] != STORE:
+                    raise ValueError(
+                        f"{package}: unexpected installer: {packages[package]}"
+                    )
+                print(f"Installed: {package} ({STORE})")
+                break
+            time.sleep(2)
+        else:
+            raise ValueError(
+                f"{package}: Play installation not confirmed. Check the phone, then rerun."
+            )
+
+
+def github_apps():
+    apps = []
+    tag = None
+    for package, entry in read_apps(CONFIG / "github.txt").items():
+        url, _, pattern = entry.partition(" ")
+        match = re.fullmatch(
+            r"https://github\.com/([\w.-]+)/([\w.-]+)/releases/tag/([\w.+/-]+)",
+            url,
+            re.ASCII,
+        )
+        if not match or any(p in (".", "..", "") for p in match[3].split("/")):
+            raise ValueError(f"{package}: expected a tagged GitHub release URL")
+        owner, repo, release = match.groups()
+        if package == OBTAINX:
+            if f"{owner}/{repo}" != OBTAINX_REPO or not re.fullmatch(
+                r"v[\d.]+", release
+            ):
+                raise ValueError("Invalid upstream ObtainX bootstrap release")
+            tag = release
+            continue
+        settings = {"includePrereleases": False}
+        if pattern.strip():
+            settings["apkFilterRegEx"] = pattern.strip()
+        apps.append(
+            {
+                "id": package,
+                "url": f"https://github.com/{owner}/{repo}",
+                "author": owner,
+                "name": repo,
+                "additionalSettings": json.dumps(settings),
+            }
+        )
+    if not tag:
+        raise ValueError("github.txt needs the ObtainX bootstrap release")
+    return tag, apps
+
+
+def install_github(adb, user):
+    tag, apps = github_apps()
+    packages = adb("shell", "pm", "list", "packages", "--user", user, OBTAINX)
+    if f"package:{OBTAINX}" not in packages.splitlines():
+        abi = adb("shell", "getprop", "ro.product.cpu.abi").strip()
+        if abi not in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+            raise ValueError(f"No ObtainX bootstrap APK for {abi}")
+        name = f"ObtainX-{tag}-{abi}.apk"
+        release = json.loads(
+            subprocess.check_output(
+                ["gh", "api", f"repos/{OBTAINX_REPO}/releases/tags/{tag}"]
+            )
+        )
+        hashes = [a.get("digest") for a in release["assets"] if a["name"] == name]
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(
+                [
+                    "gh",
+                    "release",
+                    "download",
+                    tag,
+                    "-R",
+                    OBTAINX_REPO,
+                    "-p",
+                    name,
+                    "-D",
+                    directory,
+                ],
+                check=True,
+            )
+            apk = Path(directory) / name
+            with apk.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if hashes != [f"sha256:{digest}"]:
+                raise ValueError(
+                    "ObtainX APK does not match the published release digest"
+                )
+            print(adb("install", "--user", user, str(apk)).strip())
+    if apps:
+        link = "obtainium://apps/" + quote(
+            json.dumps(apps, separators=(",", ":")), safe=""
+        )
+        adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        result = adb(
+            "shell",
+            "am",
+            "start",
+            "--user",
+            user,
+            "-W",
+            "-a",
+            "android.intent.action.VIEW",
+            "-d",
+            link,
+            "-p",
+            OBTAINX,
+        )
+        if "Status: ok" not in result:
+            raise ValueError(f"ObtainX import did not open: {result.strip()}")
+        print(
+            f"Opened ObtainX bulk import for {len(apps)} app(s). Confirm new entries on the phone; install missing apps from its Apps tab."
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Restore Android apps from their recorded sources."
+    )
+    parser.add_argument("serial", help="target serial from adb devices -l")
+    parser.add_argument("--source", choices=("all", "play", "github"), default="all")
+    args = parser.parse_args()
+    subprocess.run(["adb", "devices", "-l"], check=True)
+
+    def adb(*command):
+        return subprocess.check_output(
+            ["adb", "-s", args.serial, *command], text=True, timeout=120
+        )
+
+    user = adb("shell", "am", "get-current-user").strip()
+    if not user.isdecimal():
+        raise ValueError("Cannot identify the Android user.")
+    if args.source in ("all", "play"):
+        install_play(adb, user)
+    if args.source in ("all", "github"):
+        install_github(adb, user)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, ET.ParseError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))
