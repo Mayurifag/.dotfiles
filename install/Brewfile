@@ -107,7 +107,6 @@ cask "qlmarkdown"
 cask "quicklook-video"
 cask "steam"
 cask "swift-quit"
-cask "ticktick"
 cask "tradingview"
 cask "vicinae" if Hardware::CPU.arm?
 cask "visual-studio-code"

@@ -73,10 +73,9 @@
 {{- end }}
 {{- end }}
 {{- else if eq .chezmoi.os "darwin" }}
-        "com.TickTick.task.mac": {"alias": "ешслешсл"},
         "com.apple.ActivityMonitor": {"shortcut": "super+command+backspace"},
         "com.apple.Dictionary": {"alias": "dw"},
-        "com.apple.iCal": {"alias": "cal", "shortcut": "alt+tab"},
+        "com.apple.iCal": {"alias": "cal"},
         "net.imput.helium": {"alias": "thorium", "shortcut": "alt+x"},
         "one.ayugram.AyuGramDesktop": {"alias": "telegram"},
         "org.keepassxc.keepassxc": {"alias": "луузфыы"},
@@ -130,6 +129,7 @@
       }
     },
     "@rolandleth/store.raycast.kill-process": {
+      "preferences": {"refreshDuration": "0"},
       "entrypoints": {
         "index": {"alias": "k", "shortcut": "alt+command+k"}
       }

@@ -26,7 +26,6 @@ defaults write onebadidea.Swift-Quit SwiftQuitExcludedApps -array \
   "/Applications/LocalSend.app" \
   "/Applications/MEGAsync.app" \
   "/Applications/KeePassXC.app" \
-  "/Applications/TickTick.app" \
   "/Applications/CodexBar.app"
 
 app="/Applications/Swift Quit.app"

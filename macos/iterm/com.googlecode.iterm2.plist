@@ -248,17 +248,6 @@
 			<key>Version</key>
 			<integer>0</integer>
 		</dict>
-		<key>0x9-0x40000-0x30</key>
-		<dict>
-			<key>Action</key>
-			<integer>0</integer>
-			<key>Label</key>
-			<string></string>
-			<key>Text</key>
-			<string></string>
-			<key>Version</key>
-			<integer>0</integer>
-		</dict>
 		<key>0x60-0x100000-0x32-0x1</key>
 		<dict>
 			<key>Action</key>
@@ -270,7 +259,30 @@
 			<key>Version</key>
 			<integer>0</integer>
 		</dict>
+		<key>0x7c-0x120000</key>
+		<dict>
+			<key>Action</key>
+			<integer>25</integer>
+			<key>Label</key>
+			<string></string>
+			<key>Text</key>
+			<string>Split Vertically with Current Profile
+Split Vertically with Current Profile</string>
+			<key>Version</key>
+			<integer>0</integer>
+		</dict>
 		<key>0x7e-0x120000-0x32-0x1</key>
+		<dict>
+			<key>Action</key>
+			<integer>0</integer>
+			<key>Label</key>
+			<string></string>
+			<key>Text</key>
+			<string></string>
+			<key>Version</key>
+			<integer>0</integer>
+		</dict>
+		<key>0x9-0x40000-0x30</key>
 		<dict>
 			<key>Action</key>
 			<integer>0</integer>
@@ -1223,6 +1235,8 @@
 	<false/>
 	<key>UseBorder</key>
 	<false/>
+	<key>UseMetal</key>
+	<false/>
 	<key>VisualIndicatorForEsc</key>
 	<false/>
 	<key>findMode_iTerm</key>
@@ -1230,6 +1244,8 @@
 	<key>kCPKSelectionViewPreferredModeKey</key>
 	<integer>0</integer>
 	<key>kCPKSelectionViewShowHSBTextFieldsKey</key>
+	<false/>
+	<key>metalMaximizeThroughput</key>
 	<false/>
 </dict>
 </plist>

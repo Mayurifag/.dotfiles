@@ -68,6 +68,21 @@ var ONLY_GITCOMET = [
   },
 ];
 
+var ONLY_DOTA = [
+  {
+    type: "frontmost_application_if",
+    bundle_identifiers: ["^com\\.valvesoftware\\.dota2$"],
+    file_paths: ["/dota2\\.exe$"],
+  },
+];
+
+var BUILT_IN_KEYBOARD_IN_DOTA = ONLY_DOTA.concat([
+  {
+    type: "device_if",
+    identifiers: [{ is_built_in_keyboard: true }],
+  },
+]);
+
 var EXTERNAL_KEYBOARD = [
   {
     type: "device_unless",
@@ -142,6 +157,18 @@ var RULES = [
     from: trigger("left_command", { optional: ANY }),
     to: press("left_option"),
     conditions: EXTERNAL_KEYBOARD,
+  }),
+  rule({
+    description: "Dota 2 built-in keyboard: left Option -> left Command",
+    from: trigger("left_option", { optional: ANY }),
+    to: press("left_command"),
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
+  }),
+  rule({
+    description: "Dota 2 built-in keyboard: left Command -> left Option",
+    from: trigger("left_command", { optional: ANY }),
+    to: press("left_option"),
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
   }),
   rule({
     description: "Fn + Backspace -> Forward Delete",
@@ -498,6 +525,12 @@ var RULES = [
     from: trigger("9", { modifiers: CTRL, optional: ANY }),
     to: press("9", { modifiers: LEFT_COMMAND }),
     conditions: UNLESS_REMOTE_APPLICATIONS,
+  }),
+  rule({
+    description: "Dota 2: Caps Lock -> Backspace",
+    from: trigger("caps_lock", { optional: ANY }),
+    to: press("delete_or_backspace", { repeat: false }),
+    conditions: ONLY_DOTA,
   }),
   rule({
     description: "CapsLock -> Command+Space",
