@@ -15,6 +15,8 @@
 .config/opencode/.caveman-opencode-backups
 .config/opencode/opencode.json.bak
 .config/systemd/user/timers.target.wants/dev-cleanup.timer
+.local/bin/c
+.local/bin/c.cmd
 .local/bin/dev-cleanup
 .local/bin/nas
 .local/bin/nas.cmd
@@ -22,6 +24,8 @@
 .local/bin/ocrestore
 .local/bin/ocsave
 .local/bin/toggle_dictation.sh
+.local/espanso_managed_bins/c
+.local/espanso_managed_bins/c.cmd
 .local/share/launchd/local.netbird-loopback.plist
 .local/share/systemd/user/dev-cleanup.service
 .local/share/systemd/user/dev-cleanup.timer
