@@ -1,6 +1,8 @@
 # Markdown
 
 - For agent instructions, follow `~/airules/writing.md`. For other Markdown, preserve the existing voice.
+- Keep shared airules independent of any one computer. Verify installed tools, paths, and versions on the current
+  computer. Scope platform-specific instructions to the platforms they apply to.
 - READMEs are primarily user-written. Do not create or edit one unless the user explicitly asks. If you notice an
   important inaccuracy, mention it instead. When asked to edit a README, keep it focused on what the project does, who
   it is for, and how to use it. Avoid implementation details, change logs, and task summaries unless requested.

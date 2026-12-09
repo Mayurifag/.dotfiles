@@ -44,9 +44,11 @@
 - Default to a separate signed-out session. Use the local signed-in Chrome profile
   `~/.agent-browser/profiles/personal-maps` only when the task needs account access. Open it with
   `agent-browser --session personal-maps --profile <absolute-profile-path>`.
-- If a service needs a new sign-in, let the user sign in directly. Ask before opening a headed window unless the user
-  already requested it. Never attach to the user's regular browser profile, extract credentials or session tokens,
-  export browser state, or sync an agent profile.
+- When a task requires sign-in, sign in for the user. Follow `~/airules/passwords.md` for credentials and TOTP. Use
+  repository credentials when available.
+  Ask the user to complete only a step that requires their presence or has no safe credential path.
+- Ask before opening a headed window unless the user already requested it. Never attach to the user's regular browser
+  profile, extract credentials or session tokens from browser profiles, export browser state, or sync an agent profile.
 - Use the shared profile for one task at a time. Close task tabs and the browser when done; keep the profile on disk so
   logins can persist. Using the profile does not authorize account changes beyond the user's request.
 
@@ -54,8 +56,8 @@
 
 - For requested work on the user's signed-in website data, use `ego-browser` with the designated ego(lite) profile when
   available. Use a task Space. Keep OpenCode permission prompts enabled; do not use `--auto`. Close task tabs when done.
-- On explicit request, use ego(lite)'s built-in importer for the named source browser. Let the user approve Keychain and
-  sign-in prompts. If the source is not listed, do not copy browser files; ask the user to sign in in ego(lite).
+- On explicit request, use ego(lite)'s built-in importer for the named source browser. Let the user approve Keychain
+  access. If the source is not listed, sign in through ego(lite) instead of copying browser files.
 - Verify the site and account before editing. Change only the data named in the request. Ask before deleting data,
   publishing, sending messages, sharing private data, changing access or security settings, or making purchases.
 - When saving places in 2GIS, use the `<city> — планы` list for the place's city; do not use `Избранное`.
@@ -64,4 +66,3 @@
 
 - UserJS/UserCSS runtime testing/debugging or browser-test tool/template maintenance ->
   `~/airules/ui-testing/browser-test.md` before using the tool.
-- Login -> `~/airules/passwords.md`; use repo credentials when available.
