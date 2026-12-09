@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+    echo "Usage: android-preferences SERIAL (see adb devices -l)" >&2
+    exit 2
+fi
+
+adb devices -l
+adb -s "$1" shell -T sh -eu <<'ANDROID'
+if [ "$(getprop sys.boot_completed)" != 1 ]; then
+    echo 'Wait for Android to finish booting.' >&2
+    exit 1
+fi
+
+user=$(am get-current-user)
+case "$user" in ''|*[!0-9]*) echo 'Cannot identify the current Android user.' >&2; exit 1 ;; esac
+
+cmd uimode night yes
+for key in window_animation_scale transition_animation_scale animator_duration_scale; do
+    settings put global "$key" 0.5
+    [ "$(settings get global "$key")" = 0.5 ]
+done
+settings --user "$user" put secure lock_screen_allow_private_notifications 0
+settings put global stay_on_while_plugged_in 2
+[ "$(settings get global stay_on_while_plugged_in)" = 2 ]
+settings --user "$user" put system screen_off_timeout 60000
+[ "$(settings --user "$user" get system screen_off_timeout)" = 60000 ]
+settings put global ble_scan_always_enabled 0
+cmd wifi set-scan-always-available disabled
+for key in sound_effects_enabled dtmf_tone lockscreen_sounds_enabled; do
+    settings --user "$user" put system "$key" 0
+    [ "$(settings --user "$user" get system "$key")" = 0 ]
+done
+settings --user "$user" put secure charging_sounds_enabled 0
+[ "$(settings --user "$user" get secure charging_sounds_enabled)" = 0 ]
+echo 'Verified: touch, dial-pad, lock, and charging sounds off.'
+
+cmd uimode night | grep -Fx 'Night mode: yes'
+[ "$(settings --user "$user" get secure lock_screen_allow_private_notifications)" = 0 ]
+[ "$(settings get global ble_scan_always_enabled)" = 0 ]
+[ "$(settings get global wifi_scan_always_enabled)" = 0 ]
+echo 'Verified: 0.5x animations, private lock-screen content hidden, scanning off when radios are off.'
+ANDROID

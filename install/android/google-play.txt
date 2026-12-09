@@ -2,4 +2,5 @@
 com.google.android.apps.walletnfcrel Google Wallet|Google Кошелек|Google Кошелёк
 eu.opencloud.android OpenCloud
 gr.nikolasspyr.integritycheck Play Integrity API Checker
+keepass2android.keepass2android Keepass2Android Password Safe|Keepass2Android|KeePass2Android
 org.localsend.localsend_app LocalSend: Transfer Files
