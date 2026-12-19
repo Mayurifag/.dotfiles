@@ -4,10 +4,14 @@
 
 - Start with the subject, audience, medium, primary task, and real content; choose a visual direction that fits them,
   not a generic template. Preserve existing visual language and platform patterns unless redesign is requested.
+- Prefer existing controls and native interactions when they meet the need. For example, don’t add a “Show more”
+  button for content users can already reach by scrolling. Add a control if it provides a distinct action or a
+  needed accessible alternative.
 - Make important content and actions clear. Match density to the task; group related information and controls by
   meaning, not arbitrary card boundaries.
 - Build hierarchy through composition, alignment, spacing, typography, scale, and contrast. Use a cohesive palette and
   consistent type, icons, and component treatments; let emphasis and whitespace reflect importance.
+- Name semantic color tokens by purpose, such as text-muted, and reserve hue names for palette values.
 
 ## Avoid AI Defaults
 

@@ -700,11 +700,11 @@ Split Vertically with Current Profile</string>
 			<key>HotKey Window Dock Click Action</key>
 			<integer>2</integer>
 			<key>HotKey Window Floats</key>
-			<true/>
+			<false/>
 			<key>HotKey Window Reopens On Activation</key>
 			<true/>
 			<key>Icon</key>
-			<integer>1</integer>
+			<integer>0</integer>
 			<key>Idle Code</key>
 			<integer>0</integer>
 			<key>Initial Text</key>
@@ -1066,6 +1066,8 @@ Split Vertically with Current Profile</string>
 			<false/>
 			<key>Shortcut</key>
 			<string></string>
+			<key>Show Rich Tab Content</key>
+			<false/>
 			<key>Show Status Bar</key>
 			<false/>
 			<key>Silence Bell</key>
@@ -1088,6 +1090,8 @@ Split Vertically with Current Profile</string>
 				<key>components</key>
 				<array/>
 			</dict>
+			<key>Subtitle</key>
+			<string>\(user.tabDirectoryPath? == path? &amp;&amp; user.tabDirectoryName? != null ? user.tabDirectoryName? : path?)</string>
 			<key>Sync Title</key>
 			<false/>
 			<key>Tab Color</key>
@@ -1236,7 +1240,7 @@ Split Vertically with Current Profile</string>
 	<key>UseBorder</key>
 	<false/>
 	<key>UseMetal</key>
-	<false/>
+	<true/>
 	<key>VisualIndicatorForEsc</key>
 	<false/>
 	<key>findMode_iTerm</key>
@@ -1246,6 +1250,6 @@ Split Vertically with Current Profile</string>
 	<key>kCPKSelectionViewShowHSBTextFieldsKey</key>
 	<false/>
 	<key>metalMaximizeThroughput</key>
-	<false/>
+	<true/>
 </dict>
 </plist>

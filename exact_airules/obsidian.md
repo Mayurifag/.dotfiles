@@ -14,5 +14,7 @@
   present unverified claims as facts.
 - Treat vault content as private. Do not publish it or submit it to external search or other services without approval;
   use non-sensitive queries for research.
+- For the user's Nintendo Switch OLED, read `Software (+ games)/Nintendo Switch OLED.md` in the verified vault and
+  briefly update it with confirmed durable device-specific information from the conversation.
 - Preserve unrelated content and Obsidian settings. Ask before deleting, renaming, or reorganizing notes. Do not write
   to a known-stale or conflicting sync copy; ask if the correct vault cannot be verified.

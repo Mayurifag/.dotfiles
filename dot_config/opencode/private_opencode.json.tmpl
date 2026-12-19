@@ -1,11 +1,10 @@
-{{- $buildModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.usual "effort" .aiModels.usual.buildEffort) -}}
-{{- $ultrathinkModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.ultrathink "effort" .aiModels.ultrathink.effort) -}}
-{{- $thinkModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.smart "effort" .aiModels.smart.effort) -}}
-{{- $lunaModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.fast "effort" .aiModels.fast.effort) -}}
+{{- $defaultModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.smart) -}}
+{{- $thinkModel := printf "%s#%s" $defaultModel .aiModels.smart.effort -}}
+{{- $fastModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.usual) -}}
 {{- $localModel := includeTemplate "ai-model-opencode" (dict "model" .aiModels.local) -}}
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": {{ includeTemplate "ai-model-opencode" (dict "model" .aiModels.smart) | toJson }},
+  "model": {{ $defaultModel | toJson }},
   "default_agent": "think",
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -35,20 +34,10 @@
       "model": {{ $thinkModel | toJson }},
       "description": {{ printf "Think (%s)" $thinkModel | toJson }}
     },
-    "ultrathink": {
-      "mode": "primary",
-      "model": {{ $ultrathinkModel | toJson }},
-      "description": {{ printf "Ultrathink (%s)" $ultrathinkModel | toJson }}
-    },
     "build": {
       "mode": "primary",
-      "model": {{ $buildModel | toJson }},
-      "description": {{ printf "Build (%s)" $buildModel | toJson }}
-    },
-    "luna": {
-      "mode": "primary",
-      "model": {{ $lunaModel | toJson }},
-      "description": {{ printf "Luna (%s)" $lunaModel | toJson }}
+      "model": {{ $fastModel | toJson }},
+      "description": {{ printf "Build (%s)" $fastModel | toJson }}
     },
     {{ if eq .chezmoi.os "linux" -}}
     "qwen": {
@@ -58,7 +47,7 @@
     },
     {{ end -}}
     "title": {
-      "model": {{ $lunaModel | toJson }}
+      "model": {{ $fastModel | toJson }}
     },
     "plan": {
       "disabled": true
@@ -66,11 +55,15 @@
   },
   "plugins": [
     "@makcimbx/opencode-pty@0.6.1",
+    {
+      "package": "@plannotator/opencode@{{ .plannotatorVersion }}",
+      "options": { "workflow": "manual" }
+    },
     {{- if eq .chezmoi.os "linux" }}
     "opencode-awake@0.1.0",
     {{- end }}
     {
-      "package": "opencode-auto-resume@1.2.2",
+      "package": "opencode-auto-resume@1.2.15",
       "options": {
         "chunkTimeoutMs": 180000,
         "maxRetries": 3

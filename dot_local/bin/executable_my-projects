@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+OWNER = "Mayurifag"
+ORIGIN = re.compile(
+    rf"(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/){OWNER}/([^/]+)/?",
+    re.IGNORECASE,
+)
+
+
+def main():
+    checkouts = sorted(
+        (Path.home() / "Code").iterdir(), key=lambda path: path.name.casefold()
+    )
+    sources = subprocess.check_output(
+        [
+            "gh",
+            "repo",
+            "list",
+            OWNER,
+            "--source",
+            "--limit",
+            "1000",
+            "--json",
+            "name",
+            "--jq",
+            ".[].name",
+        ],
+        text=True,
+    )
+    names = set(sources.casefold().splitlines())
+    for path in checkouts:
+        if not (path / ".git").exists():
+            continue
+        origin = subprocess.run(
+            ["git", "-C", str(path), "config", "--local", "--get", "remote.origin.url"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        match = ORIGIN.fullmatch(origin.stdout.strip())
+        if match and match[1].casefold().removesuffix(".git") in names:
+            print(path.name)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except OSError as error:
+        sys.exit(f"my: {error}")

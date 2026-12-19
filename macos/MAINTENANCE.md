@@ -26,12 +26,32 @@ the Codex adapter if `codex-acp` is not installed. If Vicinae reports an invalid
 On a fresh setup, free `Option+Command+Space` in System Settings → Keyboard → Keyboard Shortcuts → Spotlight
 for Quick AI. Change AltTab's default `Option+Tab` binding if you want that key to open Calendar instead.
 
+## Dota 2 fan control
+
+On `MacBookPro18,1`, [power-and-fans](https://github.com/Mayurifag/power-and-fans) adjusts both fans while Dota 2 runs.
+When the game quits, macOS resumes automatic fan control.
+
+Clone the repository once. Check the source against the [release](https://github.com/Mayurifag/power-and-fans/releases/tag/v0.2.0)
+before installation. `status` builds the current source and reads the fan settings.
+`install` installs or updates the system daemon as root. Run it explicitly after source changes.
+
+~~~sh
+gh repo clone Mayurifag/power-and-fans ~/Code/power-and-fans
+git -C ~/Code/power-and-fans diff --exit-code v0.2.0 --
+make -C ~/Code/power-and-fans status
+make -C ~/Code/power-and-fans install
+launchctl print system/local.dota-fans
+~~~
+
+To restore automatic control and remove the daemon, run `make -C ~/Code/power-and-fans uninstall`.
+
 ## SD card sleep protection
 
 On macOS 27.0.1, the built-in SD reader dropped `/Volumes/sdcard` during hibernation resume before APFS could finish
-pending transactions. Before macOS enters sleep, the [sleep guard](sdcard-sleep-guard.c) gracefully quits OpenCloud and
-requests a normal, non-forced unmount. It remounts the volume by its APFS UUID after wake or a canceled idle-sleep
-request, and restarts OpenCloud only if it was running. Other applications can prevent the normal unmount; the guard
+pending transactions. Before macOS enters sleep, the [sleep guard](https://github.com/Mayurifag/sdcard-sleep-guard)
+gracefully quits OpenCloud and requests a normal, non-forced unmount. It remounts the volume by its APFS UUID
+after wake or a canceled idle-sleep request, and restarts OpenCloud only if it was running.
+Other applications can prevent the normal unmount; the guard
 never kills them or force-unmounts the card. If unmount fails, the guard requests a full volume flush. It acknowledges
 each sleep notification after at most 20 seconds, even if preparation is incomplete, and holds no sleep-prevention
 assertion.

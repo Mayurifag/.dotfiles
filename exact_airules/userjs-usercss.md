@@ -2,7 +2,9 @@
 
 ## Versioning
 
-- If both `.js`/`.css` exist, CSS changes also bump the script (it includes the theme).
+- For each affected published script or style, bump its metadata patch version once per change set, not per edit.
+  Compare the pending work against its base and do not bump a version already changed for that work.
+- If a userscript bundles the changed CSS, bump both the script and the style.
 - Versions belong only in style/script metadata, not `package.json`, lockfiles, or other files; exception: Vite Monkey
   may generate `dist` from `package.json` version.
 - No bumps for unrelated changes, e.g. docs only.

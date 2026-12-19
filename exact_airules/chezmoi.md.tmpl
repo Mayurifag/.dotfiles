@@ -2,7 +2,7 @@
 
 - Edit source in `{{ .chezmoi.sourceDir }}`, then apply; never edit managed home targets directly.
 - Check ownership with `chezmoi managed <path>` or source mappings; prefer managing unmanaged targets.
-- Sources: `~/airules` -> `exact_airules`; `~/.gitconfig` -> `dot_gitconfig.tmpl`; `~/.zshrc` -> `dot_zshrc.tmpl`;
+- Sources: `~/airules` -> `exact_airules`; `~/.gitconfig` -> `dot_gitconfig.tmpl`; `~/.zshrc` -> `dot_zshrc`;
   Git post-checkout -> `dot_config/git/exact_hooks/executable_post-checkout`.
 - `dot_` -> leading dot; `.tmpl` -> Go template; `executable_` -> executable. Use templates only for host values/secrets;
   prefer app env vars plus env templates when `${VAR}` works. Use `exact_` for source-owned directories/subdirectories,
@@ -36,8 +36,12 @@ Paths below are relative to `~/airules/`; load only matching references.
 
 ## Verification
 
-- Check `chezmoi status` and `timeout 2 chezmoi diff`, then try `czapply` or `timeout 2 chezmoi apply -v` if unavailable.
-  If full apply is unsafe, scope diff/apply to task targets. Verify applied state; report failures, timeouts, and remaining
-  work. Ask the user to run `czapply` if needed.
+- Before `chezmoi status`, `diff`, or `apply`, inspect new or changed templates that the command can evaluate.
+  Even a status check can run template commands. Include hooks, setup scripts, removals, and target drift when planning an apply.
+- Before applying new nested file targets individually, verify their parent directories exist; apply any missing managed
+  parents non-recursively first.
+- Check status and diff for the intended targets. Use `czapply` only when all pending changes, scripts, and removals are
+  in scope. Otherwise apply the task targets with `chezmoi apply -v`. Verify the live state and report failures, timeouts,
+  and remaining work. Ask the user to apply only if the agent cannot do it safely.
 - After commands, check `git status --short` for unexpected changes. After background processes, check `pty_list` and
   terminate task-owned sessions.

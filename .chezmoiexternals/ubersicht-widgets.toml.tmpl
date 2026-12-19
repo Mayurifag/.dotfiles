@@ -1,0 +1,17 @@
+{{ if eq .chezmoi.os "darwin" -}}
+["Library/Application Support/Übersicht/widgets"]
+type = "archive"
+url = "https://github.com/Mayurifag/ubersicht-widgets/releases/download/v0.1.0/ubersicht-widgets.tar.gz"
+checksum.sha256 = "be356622656c7f0f0df110434827c244ad159379175571742c69c2ac01179651"
+stripComponents = 1
+{{ $singBox := joinPath .chezmoi.homeDir "Code/ubersicht-widgets/widgets/sing-box-status.jsx" -}}
+{{ $sha := "a6e2a2118fa2312420ef15b4677750fb97bed46d81020590c6feaa1979ad3653" -}}
+{{ if and (stat $singBox) (eq (include $singBox | sha256sum) $sha) -}}
+exclude = ["*/sing-box-status.jsx"]
+
+["Library/Application Support/Übersicht/widgets/sing-box-status.jsx"]
+type = "file"
+url = "file://{{ $singBox }}"
+checksum.sha256 = "{{ $sha }}"
+{{ end -}}
+{{ end -}}

@@ -1,0 +1,11 @@
+$ErrorActionPreference = 'Stop'
+Write-Host '[chezmoi] running windows/windhawk-save'
+
+$script = {{ template "windows-checkout-path" (dict "chezmoi" .chezmoi "path" "windows/windhawk/backup.ps1" "quote" "'") }}
+
+if (-not (Test-Path 'C:\Program Files\Windhawk\windhawk.exe')) {
+    Write-Host '[windhawk-backup] Not installed - skipping.' -ForegroundColor Yellow
+} else {
+    & $script -Quiet
+    Write-Host '[windhawk-backup] OK' -ForegroundColor Green
+}

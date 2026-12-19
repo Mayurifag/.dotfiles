@@ -1,6 +1,10 @@
 # Markdown
 
 - For agent instructions, follow `~/airules/writing.md`. For other Markdown, preserve the existing voice.
+- In setup docs, prefer copy-ready configs and commands to prose when they can be applied reliably. State where to apply
+  them. Keep prose for required prerequisites, manual steps, material tradeoffs, and verification gaps. Do not repeat
+  settings already shown in a block.
+- In repository instructions, use generic location placeholders instead of specific city or country names.
 - Keep shared airules independent of any one computer. Verify installed tools, paths, and versions on the current
   computer. Scope platform-specific instructions to the platforms they apply to.
 - READMEs are primarily user-written. Do not create or edit one unless the user explicitly asks. If you notice an
@@ -14,9 +18,8 @@
 
 ## Code Blocks
 
-- Use `~~~` in responses. In Markdown files, keep the existing fence character (`~~~` or backticks) on every edited
-  block. Do not convert fences in either direction, including with a formatter. For new blocks, match the surrounding
-  style; use `~~~` if there is no local style.
+- Keep the existing fence character (`~~~` or backticks) on every edited Markdown block. Do not convert fences in either
+  direction, including with a formatter. For new blocks, match the surrounding style; use `~~~` if there is no local style.
 
 ## CI
 

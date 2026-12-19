@@ -1,9 +1,8 @@
-# Change here is to source zshrc before running VSCode so some extensions wont throw errors that something not found in $PATH or things like that
 [Desktop Entry]
 Name=Visual Studio Code
 Comment=Code Editing. Redefined.
 GenericName=Text Editor
-Exec=/usr/bin/zsh -c "source ~/.zshrc && /usr/bin/code %F"
+Exec=/usr/bin/zsh -c "source ~/.zshrc && exec /usr/bin/code \\"\\$@\\"" code %F
 Icon=visual-studio-code
 Type=Application
 StartupNotify=false
@@ -25,5 +24,5 @@ Name[ko]=새 빈 창
 Name[ru]=Новое пустое окно
 Name[zh_CN]=新建空窗口
 Name[zh_TW]=開新空視窗
-Exec=/usr/bin/code --new-window %F
+Exec=/usr/bin/zsh -c "source ~/.zshrc && exec /usr/bin/code \\"\\$@\\"" code --new-window %F
 Icon=visual-studio-code

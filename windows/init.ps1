@@ -74,24 +74,40 @@ if ($vmState -ne "Enabled") {
 else {
   Write-Host "  VirtualMachinePlatform already enabled." -ForegroundColor Green
 }
-wsl --set-default-version 2 2>&1 | Out-Null
-Write-Host "  WSL2 set as default version." -ForegroundColor Green
+wsl --set-default-version 2
+if ($LASTEXITCODE -ne 0) {
+  Write-Warning "Could not set WSL2 as the default. Retry 'wsl --set-default-version 2' after restarting."
+}
 
 # Download and Install apps via Winget
 Write-Host "`n[8/16] Installing apps via Winget..."
-$wingetfileUrl = "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master/install/Wingetfile"
-$tempWingetfile = Join-Path $env:TEMP "Wingetfile.txt"
-Invoke-RestMethod -Uri $wingetfileUrl -OutFile $tempWingetfile
-
-$apps = Get-Content $tempWingetfile | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }
-foreach ($app in $apps) {
+$dotfilesUrl = "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master"
+$readManifest = {
+  param($file)
+  $manifest = Invoke-RestMethod -Uri "$dotfilesUrl/install/$file"
+  $manifest -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^#' }
+}
+foreach ($app in (& $readManifest Wingetfile)) {
   Write-Host "Installing $app..." -ForegroundColor Yellow
-  winget install --id $app.Trim() --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+  winget install --id $app --exact --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+  if ($LASTEXITCODE -ne 0) {
+    winget list --id $app --exact --accept-source-agreements --disable-interactivity | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Winget could not install or find $app." }
+  }
 }
 
 # Refresh Environment Variables for the current process
 Write-Host "`n[9/16] Refreshing environment PATH..."
-$env:PATH = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+$refreshPath = {
+  $env:PATH = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+  foreach ($dir in "C:\Program Files (x86)\GnuWin32\bin", "C:\Program Files\Git\usr\bin", "C:\Program Files\Git\mingw64\bin",
+      "$env:LOCALAPPDATA\mise\shims", "C:\Program Files\Docker\Docker\resources\bin") {
+    if ((Test-Path -LiteralPath $dir) -and ($env:PATH -split ';') -notcontains $dir) {
+      $env:PATH = "$dir;$env:PATH"
+    }
+  }
+}
+& $refreshPath
 
 Write-Host "`n[10/16] Installing git-crypt shim..."
 $gitCryptShimDir = Join-Path $HOME ".local\bin"
@@ -106,6 +122,11 @@ if (!(Test-Path $gitCryptShimDir)) { New-Item -ItemType Directory -Path $gitCryp
 if (!(Test-Path $gitCryptShim) -or (Get-Content -Raw $gitCryptShim) -ne $gitCryptShimBody) {
   Set-Content -Path $gitCryptShim -Value $gitCryptShimBody -NoNewline
 }
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (($userPath -split ';').TrimEnd('\') -notcontains $gitCryptShimDir) {
+  $updatedPath = (@($userPath, $gitCryptShimDir) | Where-Object { $_ }) -join ';'
+  [Environment]::SetEnvironmentVariable("Path", $updatedPath, "User")
+}
 
 # Configure mise in PowerShell profile
 # Always target the PS7 profile explicitly — using $PROFILE here would write to the
@@ -119,20 +140,7 @@ if (!(Test-Path $ps7Profile) -or !(Select-String -Path $ps7Profile -Pattern 'mis
   Add-Content -Path $ps7Profile -Value $miseLine
 }
 
-# Ensure make, Git POSIX utils, and Docker are on PATH
-Write-Host "`n[12/16] Wiring PATH for make, Git utilities, and Docker..."
-$gnuMakeBin = "C:\Program Files (x86)\GnuWin32\bin"
-$gitUsrBin = "C:\Program Files\Git\usr\bin"
-$gitMingwBin = "C:\Program Files\Git\mingw64\bin"
-$miseShims = Join-Path $HOME ".local\share\mise\shims"
-$dockerBin = "C:\Program Files\Docker\Docker\resources\bin"
-
-foreach ($dir in @($gnuMakeBin, $gitUsrBin, $gitMingwBin, $miseShims, $dockerBin)) {
-  if ((Test-Path $dir) -and ($env:PATH -notlike "*$dir*")) {
-    $env:PATH = "$dir;$env:PATH"
-  }
-}
-
+Write-Host "`n[12/16] Checking make..."
 if (Get-Command make -ErrorAction SilentlyContinue) {
   Write-Host "  make found: $(make --version 2>&1 | Select-Object -First 1)" -ForegroundColor Green
 }
@@ -146,28 +154,30 @@ Write-Host "`n[13/16] Bootstrapping mise config..."
 $miseConfigDir = Join-Path $HOME ".config\mise"
 $miseConfigFile = Join-Path $miseConfigDir "config.toml"
 
-if (!(Test-Path $miseConfigFile) -or (Get-Content -Raw $miseConfigFile) -match '\[%|%\]|\{\{') {
-  $miseConfigUrl = "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master/dot_config/mise/config.toml.tmpl"
-  $rawConfig = Invoke-RestMethod -Uri $miseConfigUrl
+if (!(Test-Path $miseConfigFile) -or (Get-Content -Raw $miseConfigFile) -match '\[%|(?m)^\s*\{\{-?\s*/\*\s*chezmoi:template:') {
+  $rawConfig = Invoke-RestMethod -Uri "$dotfilesUrl/dot_config/mise/config.toml.tmpl"
 
   if (!(Test-Path $miseConfigDir)) {
     New-Item -ItemType Directory -Path $miseConfigDir -Force | Out-Null
   }
-  # Render with native Windows data without loading the dotfiles config or secrets.
+  $templateData = Join-Path ([IO.Path]::GetTempPath()) "dotfiles-$([guid]::NewGuid()).toml"
   $chezmoiArgs = @("--config", "NUL", "--config-format", "toml", "--source", $miseConfigDir,
+    "--override-data-file", $templateData,
     "execute-template", "--left-delimiter", "[%", "--right-delimiter", "%]")
   $chezmoiPin = [regex]::Matches($rawConfig, '(?m)^chezmoi\s*=\s*"(\d+\.\d+\.\d+)"\s*$')
   if ($chezmoiPin.Count -ne 1) { throw "Expected one exact chezmoi version in the mise template." }
   # Do not let mise load the broken config while bootstrapping its renderer.
   $previousIgnoredConfigs = $env:MISE_IGNORED_CONFIG_PATHS
   try {
+    Invoke-RestMethod -Uri "$dotfilesUrl/.chezmoidata.toml" -OutFile $templateData
     $env:MISE_IGNORED_CONFIG_PATHS = (@($previousIgnoredConfigs, $miseConfigFile) | Where-Object { $_ }) -join [IO.Path]::PathSeparator
     $cleanConfig = $rawConfig | mise exec --yes "chezmoi@$($chezmoiPin[0].Groups[1].Value)" -- chezmoi @chezmoiArgs
+    if ($LASTEXITCODE -ne 0) { throw "Failed to render the mise config with chezmoi." }
   }
   finally {
     $env:MISE_IGNORED_CONFIG_PATHS = $previousIgnoredConfigs
+    if (Test-Path -LiteralPath $templateData) { Remove-Item -LiteralPath $templateData }
   }
-  if ($LASTEXITCODE -ne 0) { throw "Failed to render the mise config with chezmoi." }
   Set-Content -Path $miseConfigFile -Value ($cleanConfig -join "`n") -NoNewline -Encoding utf8
   Write-Host "  Created or repaired Windows mise config at $miseConfigFile" -ForegroundColor Green
 }
@@ -179,63 +189,53 @@ else {
 Write-Host "`n[14/16] Installing mise runtimes (node, go, python, rust, ruby, uv, bun, chezmoi, ...)..."
 Write-Host "  This may take several minutes on first run." -ForegroundColor Yellow
 mise install --yes
+if ($LASTEXITCODE -ne 0) { throw "Failed to install mise runtimes." }
 
 # Refresh PATH to pick up mise shims
-$env:PATH = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-foreach ($dir in @($gnuMakeBin, $gitUsrBin, $gitMingwBin, $miseShims)) {
-  if ((Test-Path $dir) -and ($env:PATH -notlike "*$dir*")) {
-    $env:PATH = "$dir;$env:PATH"
-  }
-}
+& $refreshPath
 mise bootstrap services apply --yes
 if ($LASTEXITCODE -ne 0) { throw "Failed to apply mise services." }
 
 # Install language packages (npm, cargo, go, gem, uv)
 Write-Host "`n[15/16] Installing language packages..."
-$baseUrl = "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master/install"
-$tempDir = Join-Path $env:TEMP "dotfiles-packages"
-if (!(Test-Path $tempDir)) { New-Item -ItemType Directory -Path $tempDir -Force | Out-Null }
-
-# Download install files
-$installFiles = @("npmfile", "Rustfile", "Gofile", "Rubyfile", "uv-file")
-foreach ($file in $installFiles) {
-  Invoke-RestMethod -Uri "$baseUrl/$file" -OutFile (Join-Path $tempDir $file)
+$packages = @{}
+foreach ($file in "npmfile", "Rustfile", "Gofile", "Rubyfile", "uv-file") {
+  $packages[$file] = @(& $readManifest $file)
 }
 
-# npm packages
 Write-Host "  Installing npm global packages..." -ForegroundColor Yellow
-$npmPkgs = (Get-Content (Join-Path $tempDir "npmfile") | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }) -join " "
-if ($npmPkgs) {
-  Invoke-Expression "npm install -g $npmPkgs"
+$npmPkgs = $packages.npmfile
+if ($npmPkgs.Count) {
+  npm install -g @npmPkgs
+  if ($LASTEXITCODE -ne 0) { throw "Failed to install npm packages." }
 }
 
-# Rust packages
 Write-Host "  Installing Rust packages (cargo)..." -ForegroundColor Yellow
-$rustPkgs = Get-Content (Join-Path $tempDir "Rustfile") | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }
-foreach ($pkg in $rustPkgs) {
-  cargo install $pkg.Trim()
+foreach ($pkg in $packages.Rustfile) {
+  cargo install $pkg
+  if ($LASTEXITCODE -ne 0) { throw "Failed to install Rust package: $pkg" }
 }
 
-# Go packages
 Write-Host "  Installing Go packages..." -ForegroundColor Yellow
-$goPkgs = Get-Content (Join-Path $tempDir "Gofile") | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }
-foreach ($pkg in $goPkgs) {
-  go install "$($pkg.Trim())@latest"
+foreach ($pkg in $packages.Gofile) {
+  go install "$pkg@latest"
+  if ($LASTEXITCODE -ne 0) { throw "Failed to install Go package: $pkg" }
 }
 
-# Ruby packages
 Write-Host "  Installing Ruby gems..." -ForegroundColor Yellow
-gem update --system 2>$null
-$rubyPkgs = (Get-Content (Join-Path $tempDir "Rubyfile") | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }) -join " "
-if ($rubyPkgs) {
-  Invoke-Expression "gem install $rubyPkgs"
+gem update --system
+if ($LASTEXITCODE -ne 0) { throw "Failed to update RubyGems." }
+$rubyPkgs = $packages.Rubyfile
+if ($rubyPkgs.Count) {
+  gem install @rubyPkgs
+  if ($LASTEXITCODE -ne 0) { throw "Failed to install Ruby gems." }
 }
 
-# uv packages
 Write-Host "  Installing uv tools..." -ForegroundColor Yellow
-$uvPkgs = Get-Content (Join-Path $tempDir "uv-file") | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }
-foreach ($pkg in $uvPkgs) {
-  uv tool install $pkg.Trim()
+foreach ($pkg in $packages["uv-file"]) {
+  $uvArgs = -split $pkg
+  uv tool install @uvArgs
+  if ($LASTEXITCODE -ne 0) { throw "Failed to install uv tool: $($uvArgs[0])" }
 }
 
 Write-Host "  Language packages installed." -ForegroundColor Green

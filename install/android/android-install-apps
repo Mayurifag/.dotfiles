@@ -63,6 +63,26 @@ def install_button(dump, titles):
     return None
 
 
+def open_link(adb, user, package, link):
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    result = adb(
+        "shell",
+        "am",
+        "start",
+        "--user",
+        user,
+        "-W",
+        "-a",
+        "android.intent.action.VIEW",
+        "-d",
+        link,
+        "-p",
+        package,
+    )
+    if "Status: ok" not in result.splitlines():
+        raise ValueError(f"{package} did not open: {result.strip()}")
+
+
 def install_play(adb, user):
     apps = read_apps(CONFIG / "google-play.txt")
 
@@ -81,21 +101,7 @@ def install_play(adb, user):
             print(f"Present: {package} ({packages[package]})")
             continue
         print(f"Installing: {package}", flush=True)
-        adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-        adb(
-            "shell",
-            "am",
-            "start",
-            "--user",
-            user,
-            "-W",
-            "-a",
-            "android.intent.action.VIEW",
-            "-d",
-            f"market://details?id={package}",
-            "-p",
-            STORE,
-        )
+        open_link(adb, user, STORE, f"market://details?id={package}")
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
             button = install_button(
@@ -205,23 +211,7 @@ def install_github(adb, user):
         link = "obtainium://apps/" + quote(
             json.dumps(apps, separators=(",", ":")), safe=""
         )
-        adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-        result = adb(
-            "shell",
-            "am",
-            "start",
-            "--user",
-            user,
-            "-W",
-            "-a",
-            "android.intent.action.VIEW",
-            "-d",
-            link,
-            "-p",
-            OBTAINX,
-        )
-        if "Status: ok" not in result:
-            raise ValueError(f"ObtainX import did not open: {result.strip()}")
+        open_link(adb, user, OBTAINX, link)
         print(
             f"Opened ObtainX bulk import for {len(apps)} app(s). Confirm new entries on the phone; install missing apps from its Apps tab."
         )

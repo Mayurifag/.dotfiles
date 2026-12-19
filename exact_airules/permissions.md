@@ -1,4 +1,7 @@
-# Executable Permission Grants
+# Trust and Permission Grants
+
+- For tools and agents I trust, prefer persistent trust and non-interactive operation over repeated approvals. Keep
+  grants within the intended scope and preserve required approvals and safeguards.
 
 - Before recommending a permission grant for a tool or app, check the executable path for versioned directories and
   resolve symlinks. Check whether the permission system matches the launcher, the resolved executable, or the app

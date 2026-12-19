@@ -26,10 +26,6 @@ local function strip_extension(path)
     return (path or ''):gsub('%.[^%.]+$', '')
 end
 
-local function starts_with(s, prefix)
-    return s:sub(1, #prefix) == prefix
-end
-
 local function tokens(s)
     return ' ' .. lower(s):gsub('[^%w]+', ' ') .. ' '
 end
@@ -55,13 +51,12 @@ local function folder_has(path, list)
 end
 
 local function matches_video(sub_name, video_base)
-    local sub_base = lower(strip_extension(sub_name))
-    local base = lower(video_base)
-    return starts_with(sub_base, base) or starts_with(base, sub_base)
-end
-
-local function subtitle_key(path)
-    return lower(strip_extension(basename(path)))
+    local short, long = lower(strip_extension(sub_name)), lower(video_base)
+    if #short > #long then
+        short, long = long, short
+    end
+    return short ~= '' and long:sub(1, #short) == short
+        and not (short:match('%d$') and long:sub(#short + 1, #short + 1):match('%d'))
 end
 
 local function sub_dir_priority(name)
@@ -117,12 +112,11 @@ local function collect_sub_dirs(base_dir)
 end
 
 local function loaded_subs()
-    local loaded = { paths = {}, keys = {} }
+    local loaded = {}
     for _, track in ipairs(mp.get_property_native('track-list', {})) do
         local filename = track['external-filename']
         if track.type == 'sub' and filename ~= nil then
-            loaded.paths[filename] = true
-            loaded.keys[subtitle_key(filename)] = true
+            loaded[filename] = true
         end
     end
     return loaded
@@ -141,11 +135,8 @@ local function load_folder_subtitles()
 
         for _, file in ipairs(files) do
             local path = utils.join_path(sub_dir, file)
-            local key = subtitle_key(file)
-            if sub_exts[extension(file)] and not loaded.paths[path] and not loaded.keys[key] and matches_video(file, video_base) then
+            if sub_exts[extension(file)] and not loaded[path] and matches_video(file, video_base) then
                 mp.commandv('sub-add', path, 'auto')
-                loaded.paths[path] = true
-                loaded.keys[key] = true
             end
         end
     end
@@ -160,19 +151,19 @@ local function score_sub(track, video_dir)
     local score = 0
 
     if has_token(identity, { 'chi', 'chs', 'cht', 'zh', 'zho', 'chinese' }) or
-        folder_has(filename, { 'chi', 'chs', 'cht', 'chinese' }) then
+        folder_has(filename, { 'chi', 'chs', 'cht', 'zh', 'zho', 'chinese' }) then
         return -10000
     end
 
     if has_token(identity, { 'rus', 'ru', 'russian' }) then
         score = score + 400
-    elseif folder_has(filename, { 'rus', 'russian' }) then
+    elseif folder_has(filename, { 'rus', 'ru', 'russian' }) then
         score = score + 300
     end
 
     if has_token(identity, { 'eng', 'en', 'english' }) then
         score = score + 100
-    elseif folder_has(filename, { 'eng', 'english' }) then
+    elseif folder_has(filename, { 'eng', 'en', 'english' }) then
         score = score + 80
     end
 

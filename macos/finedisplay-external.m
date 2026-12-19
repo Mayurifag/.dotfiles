@@ -4,6 +4,7 @@
 
 static NSString *const bundle_id = @"co.nousworks.finedisplay";
 static BOOL launching;
+static NSMutableSet<NSRunningApplication *> *quitting;
 
 enum display_state { DisplayUnknown, DisplayInternalOnly, DisplayExternal };
 
@@ -30,7 +31,12 @@ static enum display_state current_display_state(void) {
 
 static void quit_apps(NSArray<NSRunningApplication *> *apps) {
     for (NSRunningApplication *app in apps) {
-        if (![app terminate] && !app.terminated) {
+        if ([quitting containsObject:app]) {
+            continue;
+        }
+        if ([app terminate]) {
+            [quitting addObject:app];
+        } else if (!app.terminated) {
             os_log_error(OS_LOG_DEFAULT, "Cannot quit FineDisplay (PID %d)", app.processIdentifier);
         }
     }
@@ -39,6 +45,12 @@ static void quit_apps(NSArray<NSRunningApplication *> *apps) {
 static void update_app(BOOL allow_launch) {
     NSArray<NSRunningApplication *> *apps =
         [NSRunningApplication runningApplicationsWithBundleIdentifier:bundle_id];
+    if (quitting.count) {
+        [quitting intersectSet:[NSSet setWithArray:apps]];
+        if (apps.count == 0) {
+            allow_launch = YES;
+        }
+    }
     if (!allow_launch && apps.count == 0) {
         return;
     }
@@ -98,6 +110,7 @@ int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        quitting = [NSMutableSet set];
         CGError error = CGDisplayRegisterReconfigurationCallback(display_changed, NULL);
         if (error != kCGErrorSuccess) {
             os_log_error(OS_LOG_DEFAULT, "Cannot watch display changes: %d", error);

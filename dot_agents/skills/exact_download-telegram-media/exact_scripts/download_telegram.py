@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import importlib
 import os
 import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -88,9 +88,6 @@ def run(
     chats = source.get("chats", [])
     if not isinstance(chats, list) or any(not isinstance(chat, dict) for chat in chats):
         raise ValueError("App chats must contain a list of YAML mappings")
-    if limit is not None and limit < 1:
-        raise ValueError("--limit must be positive")
-
     destination = (destination or new_destination(chat_id_text)).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
 
@@ -104,21 +101,17 @@ def run(
         media_downloader = importlib.import_module("media_downloader")
         old_config_path = config_manager.CONFIG_PATH
         try:
-            with tempfile.TemporaryDirectory(prefix="telegram-media-") as temp_dir:
-                temp_config = Path(temp_dir) / "config.yaml"
-                with temp_config.open("w", encoding="utf-8") as config_file:
-                    yaml.safe_dump(config, config_file, sort_keys=False)
-                config_manager.CONFIG_PATH = str(temp_config)
-                media_downloader.main()
-                failed = len(set(media_downloader.FAILED_IDS.get(chat_id, [])))
-                if failed:
-                    raise RuntimeError(
-                        f"{failed} media downloads failed; saved files remain in {destination}"
-                    )
-                if not media_downloader.DOWNLOADED_IDS.get(chat_id):
-                    raise RuntimeError(f"No media downloaded to {destination}")
+            config_manager.CONFIG_PATH = os.devnull
+            asyncio.run(media_downloader.begin_import(config, pagination_limit=100))
         finally:
             config_manager.CONFIG_PATH = old_config_path
+        failed = len(set(media_downloader.FAILED_IDS.get(chat_id, [])))
+        if failed:
+            raise RuntimeError(
+                f"{failed} media downloads failed; saved files remain in {destination}"
+            )
+        if not media_downloader.DOWNLOADED_IDS.get(chat_id):
+            raise RuntimeError(f"No media downloaded to {destination}")
     finally:
         os.chdir(old_cwd)
         sys.path[:] = old_path
@@ -150,6 +143,8 @@ def main() -> None:
         parser.error("--limit must be positive")
     try:
         run(args.app_dir, chat_id, args.destination, args.limit)
+    except KeyboardInterrupt:
+        parser.exit(130, "Download interrupted\n")
     except yaml.YAMLError:
         parser.exit(1, "Invalid app YAML config\n")
     except (OSError, TypeError, ValueError, RuntimeError) as error:

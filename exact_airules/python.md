@@ -8,3 +8,7 @@
 - Pass subprocess arguments as a list. Use a shell only when shell semantics are required; never interpolate untrusted
   input into shell code.
 - Use `with` or `async with` for resources that support those protocols.
+
+## Task References
+
+- Ruff cache controls -> `python/ruff.md`

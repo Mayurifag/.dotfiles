@@ -1,48 +1,42 @@
+{{ if stat "C:/Program Files/Windhawk/windhawk.exe" -}}
 $ErrorActionPreference = 'Stop'
 
 Write-Host '[chezmoi] running windows/windhawk-restore'
 
-$windhawkExe = 'C:\Program Files\Windhawk\windhawk.exe'
 $windhawkData = 'C:\ProgramData\Windhawk'
 $sourceDir = {{ template "windows-checkout-path" (dict "chezmoi" .chezmoi "path" "windows/windhawk" "quote" "'") }}
-
-if (-not (Test-Path $windhawkExe)) {
-    Write-Host '[windhawk-restore] Windhawk not installed yet - skipping restore.' -ForegroundColor Yellow
-    Write-Host '  Install it first:  winget install --id RamenSoftware.Windhawk --exact --accept-package-agreements'
-    exit 0
-}
+$pending = Join-Path $env:LOCALAPPDATA 'chezmoi-windhawk-restore.pending'
+$mods = 'HKLM:\SOFTWARE\Windhawk\Engine\Mods'
 
 Write-Host '[windhawk-restore] Restoring Windhawk config...' -ForegroundColor Cyan
 
 $profileSrc = Join-Path $sourceDir 'userprofile.json'
-if (Test-Path $profileSrc) {
-    $profileDst = Join-Path $windhawkData 'userprofile.json'
-    if (-not (Test-Path $profileDst)) {
-        if (-not (Test-Path $windhawkData)) {
-            New-Item -ItemType Directory -Path $windhawkData -Force | Out-Null
+$profileDst = Join-Path $windhawkData 'userprofile.json'
+if (Test-Path -LiteralPath $profileDst) {
+    Write-Host '  [SKIP] userprofile.json already present' -ForegroundColor Gray
+} else {
+    [IO.Directory]::CreateDirectory($windhawkData) | Out-Null
+    [IO.File]::Copy($profileSrc, $profileDst)
+    Write-Host '  [OK] userprofile.json restored' -ForegroundColor Green
+}
+
+if (Test-Path -LiteralPath $mods) {
+    $key = Get-Item -LiteralPath $mods
+    if ($key.SubKeyCount -or $key.ValueCount) {
+        if (Test-Path -LiteralPath $pending) {
+            throw "[windhawk-restore] Mod settings exist after an interrupted import. Verify the live settings before removing '$pending' and retrying."
         }
-        Copy-Item -Path $profileSrc -Destination $profileDst -Force
-        Write-Host '  [OK] userprofile.json restored' -ForegroundColor Green
-    } else {
-        Write-Host '  [SKIP] userprofile.json already present' -ForegroundColor Gray
+        Write-Host '  [SKIP] Windhawk mod settings already present' -ForegroundColor Gray
+        return
     }
-} else {
-    Write-Host "  [WARN] userprofile.json not found in dotfiles: $profileSrc" -ForegroundColor Yellow
 }
 
+[IO.File]::WriteAllText($pending, '')
 $regSrc = Join-Path $sourceDir 'mods-settings.reg'
-if (Test-Path $regSrc) {
-    Write-Host '  Importing mod settings registry (requires admin)...'
-    reg import $regSrc 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host '  [OK] mods-settings.reg imported' -ForegroundColor Green
-    } else {
-        Write-Host "  [WARN] reg import failed (exit $LASTEXITCODE) - needs admin privileges." -ForegroundColor Yellow
-        Write-Host "         Run manually as admin: reg import `"$regSrc`"" -ForegroundColor Yellow
-    }
-} else {
-    Write-Host "  [WARN] mods-settings.reg not found in dotfiles: $regSrc" -ForegroundColor Yellow
+reg import $regSrc | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw "[windhawk-restore] Registry import failed (exit $LASTEXITCODE). Retry chezmoi apply as administrator."
 }
-
-Write-Host ''
+Remove-Item -LiteralPath $pending
 Write-Host '[windhawk-restore] Done. Restart Windhawk for settings to take effect.' -ForegroundColor Green
+{{ end -}}

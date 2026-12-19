@@ -13,4 +13,4 @@ install -m 644 "{{ .chezmoi.homeDir }}/.local/share/systemd/system/steamdeck-boo
     /etc/systemd/system/steamdeck-boot-mode.service
 systemctl daemon-reload
 systemctl enable steamdeck-boot-mode.service
-{{- end }}
+{{ end -}}

@@ -2,7 +2,7 @@
 {{ template "env_vars_ps1" . }}
 
 if (Get-Module DotfilesProfile) { Remove-Module DotfilesProfile -ErrorAction Stop }
-foreach ($aliasName in 'cd', 'rm', 'ls', 'gp') {
+foreach ($aliasName in 'cd', 'rm', 'ls', 'gp', 'r') {
     Remove-Alias -Name $aliasName -Scope Global -Force -ErrorAction SilentlyContinue
 }
 Import-Module (Join-Path $PSScriptRoot 'DotfilesProfile.psm1') -Global -DisableNameChecking -ErrorAction Stop

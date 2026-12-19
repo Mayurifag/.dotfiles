@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# git-sync: pull, prune, fast-forward all branches, then trim merged.
 # Source: https://gist.github.com/foriequal0/55763d9177803c325904d089299f0970
-# requires: (optional) git-trim
 
 set -euo pipefail
 
@@ -17,185 +15,147 @@ fi
 auto=0
 current=$(git branch --show-current)
 dry_run=0
-trim_bases=$(git config --get git-sync.trimBases 2>/dev/null || true)
-trim_delete=$(git config --get git-sync.trimDelete 2>/dev/null || git config --get trim.delete 2>/dev/null || true)
-trim_protected=$(git config --get git-sync.trimProtected 2>/dev/null || git config --get trim.protected 2>/dev/null || true)
+trim_bases=$(git config --default= --get git-sync.trimBases)
+trim_delete=$(git config --default= --get trim.delete)
+trim_delete=$(git config --default="$trim_delete" --get git-sync.trimDelete)
+trim_protected=$(git config --default= --get trim.protected)
+trim_protected=$(git config --default="$trim_protected" --get git-sync.trimProtected)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --auto) auto=1 ;;
     --dry-run) dry_run=1 ;;
+    *) echo "Usage: git-sync [--auto] [--dry-run]" >&2; exit 2 ;;
   esac
   shift
 done
 
-config_dry_run=$(git config --type=bool --get git-sync.dryRun 2>/dev/null || true)
+config_dry_run=$(git config --type=bool --default=false --get git-sync.dryRun)
 [[ "$config_dry_run" == "true" ]] && dry_run=1
 [[ -n "$trim_delete" ]] || trim_delete="merged-local,local"
 [[ -n "$trim_bases" || -z "$current" ]] || trim_bases="$current"
+protected_branches=
+skip_git_trim=0
+
+contains_ref() {
+  [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]
+}
+
+check_checkout() {
+  local active
+  active=$(git branch --show-current)
+  if [[ "$active" != "$current" ]]; then
+    echo "Checkout changed during git-sync; stopping."
+    exit 0
+  fi
+}
 
 append_protected() {
   local branch="${1:-}"
   [[ -n "$branch" ]] || return 0
 
-  if [[ -z "$trim_protected" ]]; then
-    trim_protected="$branch"
-  else
-    trim_protected="$trim_protected,$branch"
+  protected_branches+=$'\n'"$branch"
+  if [[ "$branch" == *,* ]]; then
+    skip_git_trim=1
+    return 0
   fi
+  trim_protected="${trim_protected:+$trim_protected,}$branch"
 }
 
 remote_head_branches() {
-  local branch ref
+  local head ref
 
-  while IFS= read -r ref; do
-    [[ -n "$ref" ]] || continue
-    branch="${ref#refs/remotes/}"
-    branch="${branch#*/}"
-    printf '%s\n' "$branch"
-  done < <(git for-each-ref --format "%(symref)" refs/remotes)
-}
-
-is_remote_head_branch() {
-  local branch="${1:-}" remote_head
-
-  [[ -n "$branch" ]] || return 1
-  while IFS= read -r remote_head; do
-    [[ "$branch" == "$remote_head" ]] && return 0
-  done < <(remote_head_branches)
-
-  return 1
-}
-
-has_upstream() {
-  local branch="${1:-}" upstream
-  [[ -n "$branch" ]] || return 1
-
-  upstream=$(git branch --list --format "%(upstream:short)" "$branch")
-  [[ -n "$upstream" ]] || return 1
-  git show-ref --quiet "$upstream"
-}
-
-has_merged_cleanup_target() {
-  local branch="${1:-}" merged
-
-  [[ -n "$branch" ]] || return 1
-  while IFS= read -r merged; do
-    [[ -n "$merged" ]] || continue
-    [[ "$merged" != "$branch" ]] || continue
-    is_remote_head_branch "$merged" && continue
-    return 0
-  done < <(git branch --merged "$branch" --format "%(refname:short)")
-
-  return 1
+  git for-each-ref --format "%(refname)%09%(symref)" refs/remotes \
+    | while IFS=$'\t' read -r head ref; do
+    [[ "$head" == */HEAD && "$ref" == "${head%/*}/"* ]] || continue
+    printf '%s\n' "${ref#"${head%/*}/"}"
+  done
 }
 
 is_cleanup_branch() {
-  local branch="${1:-}"
+  local upstream merged branches
+  contains_ref "$remote_heads" "$current" && return 0
 
-  [[ -n "$branch" ]] || return 1
-  is_remote_head_branch "$branch" && return 0
-  has_upstream "$branch" || return 1
-  has_merged_cleanup_target "$branch"
-}
+  upstream=$(git branch --list --format "%(upstream)" "$current") || return 1
+  [[ -n "$upstream" ]] || return 1
+  git show-ref --verify --quiet "$upstream" || return 1
 
-branch_checked_out() {
-  local branch="${1:-}" line
-
-  [[ -n "$branch" ]] || return 1
-  while IFS= read -r line; do
-    [[ "$line" == "branch refs/heads/${branch}" ]] && return 0
-  done < <(git worktree list --porcelain)
-
+  branches=$(git branch --merged "refs/heads/$current" --format "%(refname:strip=2)") || return 1
+  while IFS= read -r merged; do
+    [[ -n "$merged" ]] || continue
+    [[ "$merged" != "$current" ]] || continue
+    contains_ref "$remote_heads" "$merged" && continue
+    return 0
+  done <<< "$branches"
   return 1
 }
 
-tracking_branches_with_upstream() {
-  local branch upstream
-
-  git branch --list --format "%(refname:short)%09%(upstream:short)" \
-    | while IFS=$'\t' read -r branch upstream
-  do
-    [[ -n "$branch" && -n "$upstream" ]] || continue
-    git show-ref --quiet "$upstream" || continue
-    printf '%s\n' "$branch"
-  done
-}
-
-is_protected() {
-  local branch="${1:-}" pattern IFS=,
-
-  for pattern in $trim_protected; do
-    [[ -n "$pattern" ]] || continue
-    # shellcheck disable=SC2053
-    [[ "$branch" == $pattern ]] && return 0
-  done
-
+is_remote_ref() {
+  local remote
+  while IFS= read -r remote; do
+    [[ -n "$remote" && "$1" == "refs/remotes/$remote/"* ]] && return 0
+  done <<< "$remotes"
   return 1
 }
 
 prune_stale_remote_refs() {
-  local ref remote short
+  local ref
 
   git for-each-ref --format "%(refname)" refs/remotes \
     | while IFS= read -r ref
   do
-    short="${ref#refs/remotes/}"
-    remote="${short%%/*}"
-
-    [[ "$short" != "$remote" ]] || continue
-    git remote get-url "$remote" >/dev/null 2>&1 && continue
+    [[ "$ref" == refs/remotes/*/* ]] || continue
+    is_remote_ref "$ref" && continue
 
     if [[ "$dry_run" == "1" ]]; then
       echo "Would delete stale remote ref '${ref}'"
     else
       echo "Deleting stale remote ref '${ref}'"
-      git update-ref -d "$ref"
+      git update-ref --no-deref -d "$ref"
     fi
   done
 }
 
-fast_forward_tracking_branches() {
-  local branch remote target_remote upstream
+sync_tracking_branches() {
+  local branches branch remote upstream worktree
 
-  git branch --list --format "%(refname:short)%09%(upstream:remotename)%09%(upstream:short)" \
-    | while IFS=$'\t' read -r branch remote upstream
-  do
-    [[ -n "$upstream" ]] || continue
+  branches=$(git branch --list --format "%(refname:strip=2):%(upstream):%(upstream:remotename):%(if)%(worktreepath)%(then)checked-out%(end)")
+  while IFS=: read -r branch upstream remote worktree; do
     [[ "$branch" != "$current" ]] || continue
-    git show-ref --quiet "$upstream" || continue
-    git merge-base --is-ancestor "$branch" "$upstream" || {
+    if [[ -n "$worktree" ]]; then
+      append_protected "$branch"
+      continue
+    fi
+    [[ -n "$upstream" ]] || continue
+    git show-ref --verify --quiet "$upstream" || continue
+    append_protected "$branch"
+    contains_ref "$remotes" "$remote" || continue
+    git merge-base --is-ancestor "refs/heads/$branch" "$upstream" || {
       echo "Not possible to fast-forward branch '${branch}' to '${upstream}'"
       continue
     }
-    branch_checked_out "$branch" && {
-      echo "Branch '${branch}' is checked out in another worktree, skipping."
-      continue
-    }
-
-    for target_remote in $(git remote); do
-      [[ "$remote" == "$target_remote" ]] || continue
-      if [[ "$dry_run" == "1" ]]; then
-        echo "Would fast-forward branch '${branch}' to '${upstream}'"
-      else
-        git branch --force "$branch" "$upstream"
-      fi
-    done
-  done
+    if [[ "$dry_run" == "1" ]]; then
+      echo "Would fast-forward branch '${branch}' to '${upstream}'"
+    else
+      git branch --force "$branch" "$upstream"
+    fi
+  done <<< "$branches"
 }
 
 fast_forward_current_branch() {
   local upstream
 
   [[ -n "$current" ]] || return 0
-  upstream=$(git branch --list --format "%(upstream:short)" "$current")
+  upstream=$(git branch --list --format "%(upstream)" "$current")
   [[ -n "$upstream" ]] || return 0
+  git show-ref --verify --quiet "$upstream" || return 0
 
-  echo "Fast-forward branch '${current}' to '${upstream}'"
   if [[ "$dry_run" == "1" ]]; then
     echo "Would fast-forward branch '${current}' to '${upstream}'"
   else
-    git merge --ff-only "$upstream" || true
+    echo "Fast-forward branch '${current}' to '${upstream}'"
+    check_checkout
+    git merge --ff-only --no-overwrite-ignore '@{upstream}'
   fi
 }
 
@@ -203,16 +163,11 @@ trim_local_merged() {
   local branch
 
   [[ -n "$current" ]] || return 0
-  git branch --merged "$current" --format "%(refname:short)" \
+  git branch --merged "refs/heads/$current" --format "%(refname:strip=2)" \
     | while IFS= read -r branch
   do
     [[ -n "$branch" ]] || continue
-    [[ "$branch" != "$current" ]] || continue
-    is_protected "$branch" && continue
-    branch_checked_out "$branch" && {
-      echo "Branch '${branch}' is checked out in another worktree, skipping."
-      continue
-    }
+    contains_ref "$protected_branches" "$branch" && continue
 
     if [[ "$dry_run" == "1" ]]; then
       echo "Would delete merged local branch '${branch}'"
@@ -226,6 +181,10 @@ run_git_trim() {
   local -a args
 
   command -v git-trim >/dev/null 2>&1 || return 0
+  if [[ "$skip_git_trim" == "1" ]]; then
+    echo "Skipping git trim: a protected branch name contains a comma."
+    return 0
+  fi
   args=(--no-update --no-confirm --delete "$trim_delete")
   [[ -n "$trim_bases" ]] && args+=(--bases "$trim_bases")
   [[ -n "$trim_protected" ]] && args+=(--protected "$trim_protected")
@@ -240,7 +199,8 @@ run_git_trim() {
 
 if [[ "$auto" == "1" ]]; then
   [[ -n "$current" ]] || exit 0
-  is_cleanup_branch "$current" || exit 0
+  remote_heads=$(remote_head_branches)
+  is_cleanup_branch || exit 0
 fi
 
 echo "git-sync $(date -u '+%Y-%m-%dT%H:%M:%SZ') $(pwd)"
@@ -251,17 +211,23 @@ else
   git fetch --all --prune
 fi
 
+check_checkout
+remotes=$(git remote)
 prune_stale_remote_refs
 
+if [[ -n "$trim_protected" ]]; then
+  IFS=, read -ra patterns <<< "$trim_protected"
+  protected_branches=$(git branch --list --format "%(refname:strip=2)" -- "${patterns[@]}")
+fi
 append_protected "$current"
+remote_heads=$(remote_head_branches)
 while IFS= read -r branch; do
   append_protected "$branch"
-done < <(remote_head_branches)
-while IFS= read -r branch; do
-  append_protected "$branch"
-done < <(tracking_branches_with_upstream)
+done <<< "$remote_heads"
 
-fast_forward_tracking_branches
+sync_tracking_branches
 fast_forward_current_branch
+check_checkout
 trim_local_merged
-run_git_trim
+check_checkout
+if [[ -n "$remotes" ]]; then run_git_trim; fi

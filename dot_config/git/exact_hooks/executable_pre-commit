@@ -1,85 +1,53 @@
 #!/usr/bin/env bash
-# Global pre-commit hook: encrypt staged plaintext secrets in place via
-# `git update-index --cacheinfo` so the working tree is never disturbed.
-
 set -euo pipefail
 
-ORIG_ARGS=("$@")
-HOOKS_DIR=$(cd "$(dirname "$0")" && pwd)
-# shellcheck disable=SC1091
-. "$HOOKS_DIR/_secrets-lib"
+. "${0%/*}/_secrets-lib"
+hook_tmp=$(mktemp -d)
+trap 'rm -rf "$hook_tmp"' EXIT
 
-run_chain() {
-  local rc=0 hook_name self top_dir git_dir candidate
-  hook_name=$(basename "$0")
-  self="$HOOKS_DIR/$hook_name"
-  top_dir=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
-  git_dir=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
-  [[ "$git_dir" != /* ]] && git_dir="$top_dir/$git_dir"
-  for candidate in "$top_dir/.githooks/$hook_name" "$git_dir/hooks/$hook_name"; do
-    if [[ -x "$candidate" && "$candidate" != "$self" ]]; then
-      "$candidate" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"} || rc=$?
-    fi
-  done
-  return "$rc"
-}
-
-tmp_dir=""
-cleanup() {
-  local rc=$?
-  [[ -n "$tmp_dir" && -d "$tmp_dir" ]] && rm -rf "$tmp_dir"
-  local chain_rc=0
-  run_chain || chain_rc=$?
-  (( chain_rc != 0 && rc == 0 )) && rc=$chain_rc
-  exit "$rc"
-}
-trap cleanup EXIT
-
-staged_raw=$(git diff --cached --name-only --diff-filter=AM 2>/dev/null)
-[[ -z "$staged_raw" ]] && exit 0
-
-gc_active=0
-secrets_repo_has_git_crypt && gc_active=1
-
-ejson_files=()
-gc_files=()
-while IFS=$'\t' read -r provider path; do
-  case "$provider" in
-    ejson) ejson_files+=("$path") ;;
-    git-crypt) gc_files+=("$path") ;;
-  esac
-done < <(printf '%s\n' "$staged_raw" | secrets_classify_paths "$gc_active")
-
-(( ${#ejson_files[@]} == 0 && ${#gc_files[@]} == 0 )) && exit 0
-
-failed=0
-
-for f in ${ejson_files[@]+"${ejson_files[@]}"}; do
-  blob=$(git rev-parse ":$f" 2>/dev/null) || continue
-  secrets_blob_is_plaintext ejson "$blob" || continue
-
-  [[ -z "$tmp_dir" ]] && tmp_dir=$(mktemp -d)
-  copy="$tmp_dir/$blob"
-  git cat-file -p "$blob" >"$copy"
-
-  if secrets_encrypt_file ejson "$copy"; then
-    new_blob=$(git hash-object -w "$copy")
-    mode=$(git ls-files --stage -- "$f" | head -1 | cut -d' ' -f1)
-    [[ -z "$mode" ]] && mode=100644
-    git update-index --cacheinfo "$mode" "$new_blob" "$f"
-    echo "pre-commit: ejson encrypted $f" >&2
-  else
-    echo "pre-commit: ejson failed to encrypt $f" >&2
-    failed=1
+encrypt_staged_ejson() {
+  local file=$1 blob=$2 copy="$hook_tmp/staged.ejson" new_blob entry
+  if ! secrets_encrypt_ejson_blob "$blob" "$copy"; then
+    printf 'pre-commit: could not encrypt %s; check that ejson is installed and the file is valid.\n' "$file" >&2
+    return 1
   fi
-done
+  new_blob=$(git hash-object --no-filters -w "$copy") || return
+  [[ "$new_blob" != "$blob" ]] || return 0
+  entry=$(git --literal-pathspecs ls-files --stage -- "$file") || return
+  git update-index --cacheinfo "${entry%% *}" "$new_blob" "$file" || return
+  printf 'pre-commit: ejson encrypted %s\n' "$file" >&2
+}
 
-for f in ${gc_files[@]+"${gc_files[@]}"}; do
-  blob=$(git rev-parse ":$f" 2>/dev/null) || continue
-  secrets_blob_is_plaintext git-crypt "$blob" || continue
-  echo "pre-commit: $f is under git-crypt scope but staged plaintext." >&2
-  echo "pre-commit: run \`git-crypt unlock\` and \`git add\` again, or initialize git-crypt for this repo." >&2
-  failed=1
-done
+check_staged() {
+  local failed=0 file _attribute filter blob staged changed_attributes
+  changed_attributes=$(git diff --cached --name-only --no-renames -- ':(glob)**/.gitattributes')
+  if [[ -n "$changed_attributes" ]]; then
+    git ls-files -z
+  else
+    git diff --cached --name-only --no-renames --diff-filter=AMT -z
+  fi | read_filter_attributes --cached
 
-exit "$failed"
+  while IFS= read -r -d '' file &&
+        IFS= read -r -d '' _attribute &&
+        IFS= read -r -d '' filter; do
+    if is_git_crypt_filter "$filter"; then
+      blob=$(git rev-parse --verify ":0:$file")
+      if secrets_blob_is_plaintext git-crypt "$blob"; then
+        printf 'pre-commit: %s is under git-crypt scope but staged plaintext.\n' "$file" >&2
+        echo "pre-commit: run \`git-crypt unlock\` and \`git add\` again, or initialize git-crypt for this repo." >&2
+        failed=1
+      fi
+    elif [[ "$file" == *.ejson ]]; then
+      if [[ -n "$changed_attributes" ]]; then
+        staged=$(git --literal-pathspecs diff --cached --name-only -- "$file")
+        [[ -n "$staged" ]] || continue
+      fi
+      blob=$(git rev-parse --verify ":0:$file")
+      encrypt_staged_ejson "$file" "$blob" || failed=1
+    fi
+  done <"$hook_tmp/attributes"
+  return "$failed"
+}
+
+check_staged
+run_repo_hooks "$@"

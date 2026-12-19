@@ -6,16 +6,13 @@ $source = {{ template "windows-checkout-path" (dict "chezmoi" .chezmoi "path" "d
 $wtLocalState = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
 $target = Join-Path $wtLocalState "settings.json"
 
-if (-not (Test-Path $source)) {
+if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
     Write-Host "[wt] ERROR: Source file not found: $source" -ForegroundColor Red
     exit 1
 }
 
-if (-not (Test-Path $wtLocalState)) {
-    Write-Host "[wt] WARNING: Windows Terminal LocalState directory not found." -ForegroundColor Yellow
-    Write-Host "     Launch Windows Terminal once, close it, then re-run 'chezmoi apply'." -ForegroundColor Yellow
-    Write-Host "     Expected: $wtLocalState" -ForegroundColor Yellow
-    exit 0
+if (-not (Test-Path -LiteralPath $wtLocalState -PathType Container)) {
+    throw "[wt] Missing $wtLocalState. Launch Windows Terminal once, close it, then rerun 'chezmoi apply'."
 }
 
 $devMode = $false
@@ -32,28 +29,29 @@ if (-not $devMode) {
     exit 1
 }
 
-if (Test-Path $target) {
-    $item = Get-Item $target -Force
+$backup = $null
+$item = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+if ($item) {
     if ($item.LinkType -eq 'SymbolicLink' -and $item.Target -eq $source) {
         Write-Host "[wt] Symlink already correct: $target -> $source" -ForegroundColor Green
         exit 0
     }
 
     $backup = Join-Path $wtLocalState "settings.json.bak"
-    Write-Host "[wt] Backing up existing settings.json to settings.json.bak"
-    Copy-Item -Path $target -Destination $backup -Force
-    Remove-Item -Path $target -Force
+    if (Get-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue) {
+        $backup += ".$([guid]::NewGuid())"
+    }
+    Write-Host "[wt] Backing up existing settings.json to $backup"
+    Move-Item -LiteralPath $target -Destination $backup
 }
 
 Write-Host "[wt] Creating symlink: $target -> $source"
-cmd /c mklink "$target" "$source" | Out-Null
-
-if (Test-Path $target) {
-    Write-Host "[wt] Done. Windows Terminal will use chezmoi-managed settings." -ForegroundColor Green
-    Write-Host "     Source: $source"
-    Write-Host "     Target: $target"
-} else {
-    Write-Host "[wt] ERROR: Symlink creation failed." -ForegroundColor Red
-    Write-Host "     Try running: cmd /c mklink `"$target`" `"$source`"" -ForegroundColor Red
-    exit 1
+try {
+    New-Item -ItemType SymbolicLink -Path $target -Target $source | Out-Null
+} catch {
+    if ($backup -and -not (Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue)) {
+        Move-Item -LiteralPath $backup -Destination $target
+    }
+    throw
 }
+Write-Host "[wt] Done. Windows Terminal will use chezmoi-managed settings." -ForegroundColor Green

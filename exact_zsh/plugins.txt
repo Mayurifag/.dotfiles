@@ -2,14 +2,13 @@
 mattmc3/ez-compinit
 
 zsh-users/zsh-completions kind:fpath path:src
-wintermi/zsh-mise
 zsh-users/zsh-autosuggestions
-axieax/zsh-starship
 hlissner/zsh-autopair
 soimort/translate-shell
 zpm-zsh/undollar
 jgogstad/zsh-mask
 matheusml/zsh-ai
+Mayurifag/zsh-editor-selection pin:928e7fad673188e644e2e646dadb0abb98e1b376
 
 # must be last
 zdharma-continuum/fast-syntax-highlighting

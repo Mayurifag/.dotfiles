@@ -4,8 +4,9 @@ auto_install = true
 not_found_auto_install = true
 use_versions_host_track = false
 trusted_config_paths = ["/"]
-hook_env.cache_ttl = "10m"
+hook_env.cache_ttl = "0s"
 prune.exclude = ["node", "python", "rust"]
+ruby.ruby_build_opts = "--disable-install-doc"
 
 [% if eq .chezmoi.os "windows" -%]
 [tool_alias]
@@ -13,57 +14,56 @@ eza = "cargo:eza"
 
 [% end -%]
 [tools]
-node = "latest"
-go = { version = "1.27.4", postinstall = { run = "go telemetry off", when = "always" } }
-python = "3.15.2"
+node = "26.15.0"
+go = { version = "1.27.5", postinstall = { run = "go telemetry off", when = "always" } }
+python = "3.15.3"
 [% if eq .chezmoi.os "windows" -%]
 ruby = "4.0.9"
 [% else -%]
-ruby = "truffleruby-40.0.0"
+ruby = "truffleruby-40.1.1"
 [% end -%]
-usage = "7.4.1"
-uv = "0.13.10"
+usage = "7.6.0"
+uv = "0.13.15"
 bun = "1.4.5"
-chezmoi = "2.74.2"
+chezmoi = "2.75.0"
 fzf = { version = "0", auto_update = "24h" }
 lazygit = { version = "0", auto_update = "24h" }
-starship = "1.27.0"
 "npm:@opencode/cli" = { version = "latest", allow_builds = ["@opencode/cli"] }
 "npm:@prantlf/jsonlint" = "17.0.1"
 "npm:actions-up" = "2.1.0"
-"npm:ctx7" = "0.13.0"
-"npm:svelte-language-server" = { version = "0.18.6", trust_policy_excludes = ["svelte@4.2.20"] }
+"npm:ctx7" = "0.13.3"
+"npm:svelte-language-server" = "0.19.1"
 markdownlint-cli2 = "0.24.2"
 prettier = { version = "3", auto_update = "24h" }
 dust = { version = "1", auto_update = "24h" }
-zoxide = "0.10.0"
+zoxide = "0.11.0"
 tlrc = "1.13.1"
 eza = "0.23.5"
 ripgrep = { version = "16", auto_update = "24h" }
 sd = "1.1.0"
 dprint = { version = "0", auto_update = "24h" }
 taplo = { version = "0", auto_update = "24h" }
-lua-language-server = "3.19.2"
+lua-language-server = "3.19.4"
 lazydocker = "0.25.2"
-ejson = "1.6.0"
+ejson = "1.7.1"
 editorconfig-checker = "4.0.2"
 glow = { version = "3", auto_update = "24h" }
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 shfmt = { version = "3", auto_update = "24h" }
 actionlint = "1.7.12"
-yq = "4.54.3"
-gallery-dl = "1.32.21"
+yq = "4.55.1"
+gallery-dl = "1.32.22"
 ruff = { version = "0", auto_update = "24h" }
 yamllint = "1.38.0"
 "github:pamburus/hl" = { version = "0.36", auto_update = "24h" }
 "github:Mayurifag/yawn" = "0.1.5"
-"cargo:cargo-update" = "22.1.5"
+"cargo:cargo-update" = "22.1.7"
 "cargo:git-trim" = "0.4.4"
 killport = "2.0.2"
-llmfit = "1.1.21"
-watchexec = "2.8.0"
+llmfit = "1.1.26"
+watchexec = "2.9.1"
 [%- if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") %]
-"github:OpenTodoApp/OpenTodo" = { version = "1.11.0", asset_pattern = "ot-darwin-arm64", format = "raw", bin = "ot", checksum = "sha256:51671f299b9d39c3f06b1da3148d5128730383c4f7b95265cc8772c801678d7a" }
+"github:OpenTodoApp/OpenTodo" = { version = "1.22.1", asset_pattern = "ot-darwin-arm64", format = "raw", bin = "ot", checksum = "sha256:9018c4be5baf2d0d81ac7a8c3052423ca12f68b82038b9fc63c9a17aef3610e4" }
 [%- end %]
 [%- if eq .chezmoi.os "windows" %]
 "github:vicinaehq/vicinae" = { version = "0.30.1", asset_pattern = "vicinae-x64-portable.zip" }
@@ -75,7 +75,19 @@ gh = "2.105.0"
 "github:opencloud-eu/desktop" = { version = "4.0.0", asset_pattern = "OpenCloud_Desktop-v*-linux-gcc-x86_64.AppImage", format = "raw", bin = "opencloud" }
 [%- end %]
 [%- end %]
-rust = "1.100.0"
+rust = { version = "1.100.1", profile = "minimal", components = ["clippy", "rustfmt"] }
+
+[tools."github:backnotprop/plannotator"]
+version = "[% .plannotatorVersion %]"
+attestations_since = "0.27.3"
+[% if eq .chezmoi.os "windows" -%]
+asset_pattern = 'plannotator-win32-{{ arch() }}.exe'
+format = "raw"
+bin = "plannotator.exe"
+[% else -%]
+asset_pattern = 'plannotator-{{ os(macos="darwin") }}-{{ arch() }}.tar.xz'
+rename_exe = "plannotator"
+[% end -%]
 
 [% if eq .chezmoi.os "windows" -%]
 [tools."github:Kjerne/KJ-BatteryHub"]

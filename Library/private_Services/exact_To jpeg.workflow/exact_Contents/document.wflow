@@ -51,31 +51,33 @@
 				<key>ActionParameters</key>
 				<dict>
 					<key>COMMAND_STRING</key>
-					<string>for file in "$@"; do
+					<string>set -e
+for file in "$@"; do
 	if [ -f "$file" ]; then
 		case "$file" in
 			*.jpg|*.JPG|*.jpeg|*.JPEG) continue ;;
 		esac
 
-		dir=$(dirname "$file")
-		name=$(basename "$file")
+		dir=${file%/*}
+		name=${file##*/}
 		base=${name%.*}
 		out="$dir/$base.jpg"
-		tmp="$out.tmp.$$"
 		i=1
-
-		while [ -e "$out" ]; do
+		while [ -e "$out" ] || [ -L "$out" ]; do
 			out="$dir/$base-$i.jpg"
-			tmp="$out.tmp.$$"
 			i=$((i + 1))
 		done
 
-		if sips -s format jpeg "$file" --out "$tmp" >/dev/null; then
-			mv "$tmp" "$out"
-			rm "$file"
-		else
-			rm -f "$tmp"
-		fi
+		tmp=$(mktemp -d "$dir/.to-jpeg.XXXXXXXX")
+		trap 'rm -f "$tmp/image.jpg"; rmdir "$tmp"' EXIT
+		sips -s format jpeg "$file" --out "$tmp/image.jpg" >/dev/null
+		[ -s "$tmp/image.jpg" ]
+		mv -n "$tmp/image.jpg" "$out"
+		[ ! -e "$tmp/image.jpg" ]
+		rmdir "$tmp"
+		trap - EXIT
+		[ -f "$out" ]
+		rm "$file"
 	fi
 done</string>
 					<key>CheckedForUserDefaultShell</key>

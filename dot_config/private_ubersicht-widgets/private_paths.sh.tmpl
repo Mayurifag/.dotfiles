@@ -1,0 +1,6 @@
+#!/bin/sh
+export CODE_DIR="$HOME/Code"
+export CHEZMOI_DIR={{ .chezmoi.sourceDir | shellQuote }}
+export EXCLUDED_REPO={{ (joinPath .chezmoi.sourceDir "keys.ejson" | ejsonDecrypt).widget_excluded_repo | shellQuote }}
+export SD_MOUNT=/Volumes/sdcard
+export SING_BOX_STATUS="$CODE_DIR/proxies-cfg/macos/status.sh"

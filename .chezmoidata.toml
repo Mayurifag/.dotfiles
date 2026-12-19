@@ -1,32 +1,13 @@
-# .chezmoidata.toml
-# Shared data consumed by .chezmoitemplates/ fragments.
-# Secrets (e.g. GEMINI_API_KEY) are NOT here — use ejsonDecrypt in templates.
-# Template conditions are NOT supported in this file — put OS conditions in fragments.
-
-# Shared AI models. Change these values, then run chezmoi apply on each machine.
-[aiModels.fast]
-provider = "openai"
-id = "gpt-6-luna"
-speed = "standard"
-effort = "none"
+plannotatorVersion = "0.29.36"
 
 [aiModels.usual]
 provider = "openai"
 id = "gpt-6.1-terra"
-speed = "standard"
-effort = "xhigh"
-buildEffort = "max"
-planEffort = "xhigh"
+speed = "fast"
 
 [aiModels.smart]
 provider = "openai"
-id = "gpt-6.2-sol"
-speed = "standard"
-effort = "high"
-
-[aiModels.ultrathink]
-provider = "openai"
-id = "gpt-6.2-astra"
+id = "gpt-6.3-astra"
 speed = "standard"
 effort = "high"
 
@@ -61,13 +42,14 @@ lzg = { cmd = "lazygit" }
 grc = { cmd = "git rebase --continue" }
 gpf = { cmd = "q force-push" }
 gri = { cmd = "git rebase --interactive" }
-qwe = { cmd = "git add . && git commit --amend --no-edit && git push --force-with-lease origin HEAD", ps_cmd = "git add .; git commit --amend --no-edit; git push --force-with-lease origin HEAD" }
+qwe = { cmd = "git add . && git commit --amend --no-edit && git push --force-with-lease origin HEAD" }
 sq = { cmd = "q squash" }
 
 [sharedAliases.Apps]
 aisync = { cmd = "command sync-machine-runner launch", ps_cmd = '& "$HOME/.local/espanso_managed_bins/sync-machine-runner.ps1" launch' }
 c = { cmd = "opencode" }
 img = { cmd = "chafa" }
+r = { cmd = "plannotator review --no-git-remote-check" }
 sher = { cmd = "sherlock --output /dev/null", ps_cmd = "sherlock --output NUL" }
 
 [sharedAliases.Docker]
@@ -96,10 +78,10 @@ open = { cmd = "xdg-open", os = "linux" }
 pkill = { cmd = "killport" }
 
 [sharedAliases."Python scripts"]
-czsrc = { cmd = "command czsrc", ps_cmd = "czsrc.cmd" }
 dec = { cmd = "command dec", ps_cmd = "dec.cmd" }
 enc = { cmd = "command enc", ps_cmd = "enc.cmd" }
 gitignore = { cmd = "command gitignore", ps_cmd = "gitignore.cmd" }
+my = { cmd = "command my-projects", ps_cmd = 'python "$HOME/.local/bin/my-projects"' }
 npmug = { cmd = "command npmug", ps_cmd = "npmug.cmd" }
 s = { cmd = "command s", ps_cmd = "s.cmd" }
 

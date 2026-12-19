@@ -3,13 +3,14 @@ import base64
 import plistlib
 import sys
 
-settings = plistlib.loads(base64.b64decode({{ include ".chezmoitemplates/cleanshot-settings.plist" | b64enc | quote }}))
-# Sparkle owns the last update check timestamp; do not restore the exported value.
-settings.pop("SULastCheckTime", None)
-original = sys.stdin.buffer.read()
-preferences = plistlib.loads(original) if original else {}
+encoded = {{ include ".chezmoitemplates/cleanshot-settings.plist" | b64enc | quote }}
+settings = plistlib.loads(base64.b64decode(encoded))
+for key in ("SULastCheckTime", "NSOSPLastRootDirectory"):
+    settings.pop(key, None)
+
+data = sys.stdin.buffer.read()
+preferences = plistlib.loads(data) if data else {}
 updated = preferences | settings
-# Keep local history and avoid rewriting an already matching preferences file.
-sys.stdout.buffer.write(
-    original if updated == preferences else plistlib.dumps(updated, fmt=plistlib.FMT_BINARY)
-)
+if updated != preferences:
+    data = plistlib.dumps(updated, fmt=plistlib.FMT_BINARY)
+sys.stdout.buffer.write(data)

@@ -4,13 +4,16 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check encrypted files
-        uses: Mayurifag/encrypted-files-guard-action@a5e226e07e5b40c5f6be5225fff3766be491ceae
+        uses: Mayurifag/encrypted-files-guard-action@789593b69f35122fd6902bf08b40e03a9abe1b1c # 1.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*

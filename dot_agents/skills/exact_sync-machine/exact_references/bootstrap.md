@@ -22,7 +22,7 @@ On macOS/Linux:
   name=${branch#refs/heads/}
   remote=$(chezmoi git -- config --get "branch.$name.remote")
   merge=$(chezmoi git -- config --get-all "branch.$name.merge")
-  tracking=$(chezmoi git -- rev-parse --symbolic-full-name '@{upstream}')
+  tracking=$(chezmoi git -- for-each-ref --format='%(upstream)' "$branch")
   case "$remote" in ''|[!a-zA-Z0-9_]*|*[!a-zA-Z0-9_.-]*) exit 1 ;; esac
   case "$merge" in refs/heads/*) ;; *) exit 1 ;; esac
   case "$tracking" in refs/remotes/*) ;; *) exit 1 ;; esac
@@ -87,8 +87,8 @@ $remote = chezmoi git -- config --get "branch.$name.remote"
 if ($LASTEXITCODE -ne 0 -or $remote -notmatch '^[A-Za-z0-9_][A-Za-z0-9_.-]*$') { throw 'Unsupported remote' }
 $merge = @(chezmoi git -- config --get-all "branch.$name.merge")
 if ($LASTEXITCODE -ne 0 -or $merge.Count -ne 1 -or -not $merge[0].StartsWith('refs/heads/')) { throw 'Unsupported upstream' }
-$tracking = chezmoi git -- rev-parse --symbolic-full-name '@{upstream}'
-if ($LASTEXITCODE -ne 0 -or -not $tracking.StartsWith('refs/remotes/')) { throw 'Unsupported tracking ref' }
+$tracking = chezmoi git -- for-each-ref '--format=%(upstream)' $branch
+if ($LASTEXITCODE -ne 0 -or -not $tracking -or -not $tracking.StartsWith('refs/remotes/')) { throw 'Unsupported tracking ref' }
 chezmoi git -- check-ref-format $merge[0]
 if ($LASTEXITCODE -ne 0) { throw 'Invalid upstream ref' }
 chezmoi git -- check-ref-format $tracking

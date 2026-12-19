@@ -30,25 +30,34 @@ function {{ $aliasName }} { {{ dig "ps_cmd" $data.cmd $data }} @args }
 
 function gp {
     $branch = git symbolic-ref --short HEAD
+    if ($LASTEXITCODE -ne 0) { return }
     if (git config "branch.$branch.merge") { git push @args } else { git push -u origin $branch @args }
 }
 function reset_file {
-    $branch = $null
-    if (git rev-parse --verify --quiet origin/main 2>$null) { $branch = "main" }
-    elseif (git rev-parse --verify --quiet origin/master 2>$null) { $branch = "master" }
-    else { Write-Error "reset_file: cannot determine default branch"; return }
-    git checkout "origin/$branch" -- @args
+    if (-not $args.Count) { Write-Error "Usage: reset_file <path>..."; return }
+    foreach ($branch in 'refs/remotes/origin/main', 'refs/remotes/origin/master') {
+        git show-ref --verify --quiet $branch
+        if ($LASTEXITCODE -eq 0) {
+            git checkout $branch -- @args
+            return
+        }
+    }
+    Write-Error "reset_file: cannot determine default branch"
 }
 function grom {
-    $branch = $null
-    if (git rev-parse --verify --quiet origin/main 2>$null) { $branch = "main" }
-    elseif (git rev-parse --verify --quiet origin/master 2>$null) { $branch = "master" }
-    elseif (git rev-parse --verify --quiet origin/dev 2>$null) { $branch = "dev" }
-    elseif (git rev-parse --verify --quiet origin/source 2>$null) { $branch = "source" }
-    else { Write-Error "grom: neither 'origin/main', 'origin/master' nor 'origin/dev' branch exists"; return }
-    $env:LEFTHOOK = "0"
-    git rebase -i "origin/$branch"
-    Remove-Item Env:\LEFTHOOK -ErrorAction SilentlyContinue
+    $candidates = 'main', 'master', 'dev', 'source' | ForEach-Object { "refs/remotes/origin/$_" }
+    $available = git for-each-ref '--format=%(refname)' @candidates
+    if ($LASTEXITCODE -ne 0) { return }
+    $branch = $candidates | Where-Object { $available -ccontains $_ } | Select-Object -First 1
+    if (-not $branch) { Write-Error "grom: no origin/main, origin/master, origin/dev, or origin/source branch"; return }
+    $previous = $env:LEFTHOOK
+    try {
+        $env:LEFTHOOK = "0"
+        git rebase -i $branch
+        if ($LASTEXITCODE -ne 0) { return }
+    } finally {
+        $env:LEFTHOOK = $previous
+    }
     git submodule update --init --recursive
 }
 ## System utilities (complex)

@@ -20,8 +20,10 @@ def main(args):
         r"(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)?([^/:\\]+/[^/:\\]+)",
         repo,
     )
-    gh = shutil.which("gh")
-    if github and repo == github[1] and not Path(repo).exists():
+    if github and repo == github[1] and Path(repo).exists():
+        github = None
+    gh = shutil.which("gh") if github else None
+    if github and repo == github[1]:
         protocol = (
             subprocess.run(
                 [gh, "config", "get", "git_protocol", "--host", "github.com"],
@@ -76,7 +78,7 @@ def main(args):
             "--shallow-submodules",
         ]
     result = subprocess.run(
-        ["git", "clone", *options, repo], stdout=sys.stderr, check=False
+        ["git", "clone", *options, "--", repo], stdout=sys.stderr, check=False
     )
     if result.returncode:
         return result.returncode

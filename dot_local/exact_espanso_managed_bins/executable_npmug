@@ -5,28 +5,31 @@ import sys
 
 
 def npm_list_global():
-    p = subprocess.run(
+    result = subprocess.run(
         ["npm", "list", "-g", "--depth=0", "--json"],
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
         check=False,
     )
+    if result.returncode:
+        return None
     try:
-        deps = json.loads(p.stdout or "{}").get("dependencies") or {}
+        deps = json.loads(result.stdout).get("dependencies") or {}
     except json.JSONDecodeError:
-        deps = {}
+        return None
     return {name: data.get("version") for name, data in deps.items()}
 
 
 before = npm_list_global()
 rc = subprocess.run(["npm", "update", "-g", *sys.argv[1:]], check=False).returncode
 after = npm_list_global()
-changed = [name for name, version in after.items() if before.get(name) != version]
-
-if not changed:
-    print("Nothing updated.")
+if before is None or after is None:
+    print("npmug: could not compare global package versions", file=sys.stderr)
     raise SystemExit(rc)
 
+changed = [name for name, version in after.items() if before.get(name) != version]
+if not changed and not rc:
+    print("Nothing updated.")
 for name in changed:
     print(f"{name}: {before.get(name, '(new)')} -> {after[name]}")
 raise SystemExit(rc)

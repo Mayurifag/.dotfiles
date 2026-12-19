@@ -1,5 +1,3 @@
-safe_source $HOME/.orbstack/shell/init.zsh
-
 if if_command_exists zoxide; then
   eval "$(zoxide init zsh)"
 
@@ -17,5 +15,7 @@ if if_command_exists zoxide; then
     (( ${#directories} > 1 )) && compstate[insert]=menu
     return 0
   }
-  compdef _zoxide_cd_completion cd
+  if (( $+functions[compdef] )); then
+    compdef _zoxide_cd_completion cd
+  fi
 fi

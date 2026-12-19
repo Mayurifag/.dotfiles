@@ -11,10 +11,11 @@
 )
 
 (defsrc
-  caps  ralt  -  2  3  4  5  6  7  8  9  0  =  r  t  p  /  h  ,  .
+  caps  ralt  spc  -  2  3  4  5  6  7  8  9  0  =  r  t  p  /  h  ,  .
 )
 
 (defalias
+  handy  (macro C-A-spc)
   emdash (unicode —)
   sq2    (unicode ²)
   sq3    (unicode ³)
@@ -36,9 +37,9 @@
 )
 
 (deflayer default
-  _  (layer-while-held typography)  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _
+  _  (layer-while-held typography)  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _  _
 )
 
 (deflayer typography
-  _  _  @emdash  @sq2  @sq3  @qtr  @half  @tqtr  @ique  @inf  @larr  @rarr  @pm  @reg  @tm  @ost  @elip  @rub  @laq  @raq
+  _  _  @handy  @emdash  @sq2  @sq3  @qtr  @half  @tqtr  @ique  @inf  @larr  @rarr  @pm  @reg  @tm  @ost  @elip  @rub  @laq  @raq
 )

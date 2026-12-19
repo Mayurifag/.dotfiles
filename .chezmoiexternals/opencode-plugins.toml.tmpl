@@ -1,0 +1,13 @@
+{{ range $dir := list "plugins" "tui-plugins" }}
+[".config/opencode/{{ $dir }}"]
+type = "archive"
+url = "https://github.com/Mayurifag/opencode-plugins/releases/download/v0.1.0/opencode-plugins.tar.gz"
+checksum.sha256 = "835c69de6dfb362a63a5395883fa89b2fc9e705afd47f6f168c970bbc03e2923"
+{{ if eq $dir "plugins" -}}
+exclude = ["tui-plugins", "tui-plugins/**", "plugins/handy.js"]
+{{ else -}}
+include = ["tui-plugins", "tui-plugins/**"]
+{{ end -}}
+stripComponents = 1
+exact = true
+{{ end }}

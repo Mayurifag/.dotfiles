@@ -3,21 +3,32 @@
 .local/bin/android-install-apps
 .local/bin/android-install-play
 .agents/skills/day-plan
+.agents/skills/factory/SKILL.md
 .agents/skills/review
 .config/ghostty/config
+.config/handy/words.json
 .config/mise/npmfile
+.config/opencode/awake-rpc.mjs
 .config/opencode/commands/day-plan.md
+.config/opencode/plugins/handy.js
+.config/opencode/plugins/plannotator-review.js
+.config/opencode/tui-plugins/awake-status
 .config/opencode/tui-plugins/iterm-tabs
+.config/opencode/tui-plugins/q-handoff
+.config/opencode/tui-plugins/r-review
 .config/opencode/tui.json
 .config/opencode/yakuake-status.mjs
 .config/opencode/.caveman-active
 .config/opencode/.caveman-opencode-ownership.json
 .config/opencode/.caveman-opencode-backups
 .config/opencode/opencode.json.bak
+.config/starship.toml
 .config/systemd/user/timers.target.wants/dev-cleanup.timer
 .local/bin/c
 .local/bin/c.cmd
 .local/bin/dev-cleanup
+.local/bin/handy-words
+.local/bin/handy-words.cmd
 .local/bin/nas
 .local/bin/nas.cmd
 .local/bin/oc-tabs
@@ -26,11 +37,36 @@
 .local/bin/toggle_dictation.sh
 .local/espanso_managed_bins/c
 .local/espanso_managed_bins/c.cmd
+.local/espanso_managed_bins/czsrc
+.local/espanso_managed_bins/czsrc.cmd
+{{ if ne .chezmoi.os "windows" -}}
+.local/espanso_managed_bins/energy
+.local/espanso_managed_bins/energy.cmd
+{{ end -}}
+.local/libexec/uebersicht-git-status
 .local/share/launchd/local.netbird-loopback.plist
+.local/share/systemd/system/faex9-fan-quiet.service
+.local/share/systemd/system-sleep/faex9-fans
 .local/share/systemd/user/dev-cleanup.service
 .local/share/systemd/user/dev-cleanup.timer
 .local/state/dev-cleanup/latest.log
 .local/state/opencode/iterm-tabs.json
+airules/dota/macos.md
+airules/dota/settings.md
+airules/macos-debloat/mac-os-debloat.md
+airules/ui-testing/accounts.md
+AppData/Local/shell-cache/starship.ps1
+Factory/AGENTS.md
+Factory/opencode.json
+Factory/queue.py
+Library/Application Support/com.pais.handy/hooks/transcription
+Library/Application Support/Übersicht/widgets/accessory-batteries.jsx
+Library/Application Support/Übersicht/widgets/battery-status.jsx
+Library/Application Support/Übersicht/widgets/desktop-status/wifi.jxa
+Library/Application Support/Übersicht/widgets/disk-space.jsx
+Library/Application Support/Übersicht/widgets/thermal-status.jsx
+Library/Application Support/Übersicht/widgets/wifi-status.jsx
 Library/LaunchAgents/local.dev-cleanup.plist
 Library/Services/PNG to ICNS.workflow
 .config/waystt/.env
+zsh/mise/activate.zsh

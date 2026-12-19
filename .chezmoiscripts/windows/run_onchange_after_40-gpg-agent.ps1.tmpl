@@ -1,15 +1,10 @@
+{{ if stat "C:/Program Files/GnuPG/bin/gpgconf.exe" -}}
 $ErrorActionPreference = 'Stop'
 
 # Launcher source: {{ include "windows/gpg-agent-launcher.cs" | sha256sum }}
 Write-Host '[chezmoi] running windows/40-gpg-agent'
 
 $gpgconf = "C:\Program Files\GnuPG\bin\gpgconf.exe"
-
-if (-not (Test-Path $gpgconf)) {
-    Write-Host "[gpg] WARNING: gpgconf.exe not found at expected path: $gpgconf" -ForegroundColor Yellow
-    Write-Host "     Skipping scheduled task - install GnuPG and re-run 'chezmoi apply'." -ForegroundColor Yellow
-    exit 0
-}
 
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $source = Join-Path '{{ .chezmoi.sourceDir | replace "'" "''" }}' 'windows\gpg-agent-launcher.cs'
@@ -47,3 +42,4 @@ Start-ScheduledTask -TaskName $taskName
 
 Write-Host "[gpg] Done. Scheduled task '$taskName' registered." -ForegroundColor Green
 Write-Host "     Console-free launcher will ensure gpg-agent is running at logon for $env:USERNAME."
+{{ end -}}

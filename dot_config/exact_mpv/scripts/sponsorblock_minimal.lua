@@ -56,28 +56,34 @@ function skip_ads(name, pos)
     end
 end
 
+local function video_id(url)
+    local host, path = url:match("^%s*https?://([^/]+)/([^#]*)")
+    if not host then return end
+    host = host:lower():gsub("^www%.", "")
+    local id
+    if host == "youtu.be" then
+        id = path:match("^([^/?]+)")
+    elseif host == "youtube.com" or host:match("%.youtube%.com$") or host == "youtube-nocookie.com" then
+        if path:match("^watch%?") then
+            id = path:match("[?&]v=([^&]+)")
+        else
+            id = path:match("^v/([^/?]+)") or path:match("^embed/([^/?]+)")
+        end
+    end
+    if id and #id == 11 and id:match("^[%w_%-]+$") then return id end
+end
+
 function file_loaded()
-    local video_path = mp.get_property("path", "")
-    local video_referer = string.match(mp.get_property("http-header-fields", ""), "Referer:([^,]+)") or ""
-
-    local urls = {
-        "https?://youtu%.be/([%w-_]+).*",
-        "https?://w?w?w?%.?youtube%.com/v/([%w-_]+).*",
-        "/watch.*[?&]v=([%w-_]+).*",
-        "/embed/([%w-_]+).*",
-        "-([%w-_]+)%."
-    }
-    youtube_id = nil
-    local purl = mp.get_property("metadata/by-key/PURL", "")
-    for i, url in ipairs(urls) do
-        youtube_id =
-            youtube_id or string.match(video_path, url) or string.match(video_referer, url) or string.match(purl, url)
+    local path = mp.get_property("path", "")
+    local referer = mp.get_property("http-header-fields", ""):match("Referer:([^,]+)") or ""
+    youtube_id = video_id(path) or video_id(referer) or video_id(mp.get_property("metadata/by-key/PURL", ""))
+    if not youtube_id and not path:find("://", 1, true) then
+        local stem = path:match("^(.*)%.[^./\\]+$")
+        if stem and stem:sub(-12, -12) == "-" and stem:sub(-11):match("^[%w_%-]+$") then
+            youtube_id = stem:sub(-11)
+        end
     end
-
-    if not youtube_id or string.len(youtube_id) < 11 then
-        return
-    end
-    youtube_id = string.sub(youtube_id, 1, 11)
+    if not youtube_id then return end
 
     getranges()
     if #ranges > 0 then

@@ -1,17 +1,10 @@
 {
   "config": {
     "MD013": {
-      "line_length": 222
-    }
+      "line_length": 222,
+    },
   },
-  "fix": true,
-  "globs": [
-    "**/*.{md,markdown}"
-  ],
-  "ignores": [
-    ".opencode/browser-mcp-profile/**",
-    "browser-mcp-template/profile/**",
-    "**/node_modules/**"
-  ],
-  "noBanner": true
+  "globs": ["**/*.{md,markdown}"],
+  "gitignore": ".gitignore",
+  "noBanner": true,
 }

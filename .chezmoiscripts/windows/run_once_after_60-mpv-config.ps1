@@ -5,33 +5,32 @@ Write-Host '[chezmoi] running windows/60-mpv-config'
 $mpvSource = Join-Path $env:USERPROFILE ".config\mpv"
 $mpvTarget = Join-Path $env:APPDATA "mpv"
 
-if (-not (Test-Path $mpvSource)) {
-    Write-Host "[mpv] WARNING: chezmoi mpv config not found: $mpvSource" -ForegroundColor Yellow
-    Write-Host "     Run 'chezmoi apply' first, then re-run this script." -ForegroundColor Yellow
-    exit 0
+if (-not (Test-Path -LiteralPath $mpvSource -PathType Container)) {
+    throw "[mpv] Missing $mpvSource. Apply the mpv config first."
 }
 
-$needsLink = $true
-if (Test-Path $mpvTarget) {
-    $item = Get-Item $mpvTarget -Force
+$backup = $null
+$item = Get-Item -LiteralPath $mpvTarget -Force -ErrorAction SilentlyContinue
+if ($item) {
     if ($item.LinkType -in @('Junction', 'SymbolicLink') -and $item.Target -eq $mpvSource) {
         Write-Host "[mpv] Junction already correct: $mpvTarget -> $mpvSource" -ForegroundColor Green
-        $needsLink = $false
-    } else {
-        $backup = "$mpvTarget.bak"
-        Write-Host "[mpv] Backing up existing $mpvTarget to $backup"
-        if (Test-Path $backup) { Remove-Item -Path $backup -Recurse -Force }
-        Move-Item -Path $mpvTarget -Destination $backup -Force
+        exit 0
     }
+    $backup = "$mpvTarget.bak"
+    if (Get-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue) {
+        $backup += ".$([guid]::NewGuid())"
+    }
+    Write-Host "[mpv] Backing up existing $mpvTarget to $backup"
+    Move-Item -LiteralPath $mpvTarget -Destination $backup
 }
 
-if ($needsLink) {
-    Write-Host "[mpv] Creating junction: $mpvTarget -> $mpvSource"
-    cmd /c mklink /J "$mpvTarget" "$mpvSource" | Out-Null
-    if (Test-Path $mpvTarget) {
-        Write-Host "[mpv] Done. mpv will load config from chezmoi-managed dir." -ForegroundColor Green
-    } else {
-        Write-Host "[mpv] ERROR: Junction creation failed." -ForegroundColor Red
-        exit 1
+Write-Host "[mpv] Creating junction: $mpvTarget -> $mpvSource"
+try {
+    New-Item -ItemType Junction -Path $mpvTarget -Target $mpvSource | Out-Null
+} catch {
+    if ($backup -and -not (Get-Item -LiteralPath $mpvTarget -Force -ErrorAction SilentlyContinue)) {
+        Move-Item -LiteralPath $backup -Destination $mpvTarget
     }
+    throw
 }
+Write-Host "[mpv] Done. mpv will load config from chezmoi-managed dir." -ForegroundColor Green

@@ -11,55 +11,25 @@ NEWS_TOWER_WINDOW := "News Tower"
 XButton2::Right
 #HotIf
 
-; Regular CapsLock behavior
-CapsLock::
-{
-  if WinActive(DOTA_WINDOW) {
-    Send("{Backspace}")
-  } else {
-    Send("{Ctrl Down}{Shift Down}{Ctrl Up}{Shift Up}")
-  }
+SwitchLanguage() {
+  Send("{Ctrl Down}{Shift Down}{Ctrl Up}{Shift Up}")
 }
 
-; Shift+CapsLock behavior
-+CapsLock::
+#HotIf WinActive(DOTA_WINDOW)
+*CapsLock::
 {
-  if WinActive(DOTA_WINDOW) {
-    Send("{Shift Down}{Backspace}{Shift Up}")
-  } else {
-    Send("{Shift Down}{Shift Up}")
-  }
+  Send("{Blind}{PgDn}")
+  SwitchLanguage()
+  KeyWait("CapsLock")
 }
 
-; Ctrl+CapsLock behavior
-^CapsLock::
-{
-  if WinActive(DOTA_WINDOW) {
-    Send("{Ctrl Down}{Backspace}{Ctrl Up}")
-  } else {
-    Send("{Ctrl Down}{Ctrl Up}")
-  }
-}
-
-; Alt+CapsLock behavior
-!CapsLock::
-{
-  if WinActive(DOTA_WINDOW) {
-    Send("{Alt Down}{Backspace}{Alt Up}")
-  } else {
-    Send("{Alt Down}{Alt Up}")
-  }
-}
-
-; Win+CapsLock behavior
-#CapsLock::
-{
-  if WinActive(DOTA_WINDOW) {
-    Send("{LWin Down}{Backspace}{LWin Up}")
-  } else {
-    Send("{LWin Down}{LWin Up}")
-  }
-}
+#HotIf !WinActive(DOTA_WINDOW)
+CapsLock::SwitchLanguage()
++CapsLock::Send("{Shift Down}{Shift Up}")
+^CapsLock::Send("{Ctrl Down}{Ctrl Up}")
+!CapsLock::Send("{Alt Down}{Alt Up}")
+#CapsLock::Send("{LWin Down}{LWin Up}")
+#HotIf
 
 ; Launch Windows Terminal in quake mode if not already running.
 ; When WT is running, these keys pass through to WT's own globalSummon handler.
@@ -67,6 +37,12 @@ CapsLock::
 ^vkC0::Run("wt.exe -w _quake")
 !vkC0::Run("wt.exe -w _quake")
 #HotIf
+
+>!Space::
+{
+  Send("^!{Space}")
+  KeyWait("Space")
+}
 
 ; RAlt typography layer (ported from kanata; kanata dropped on Windows
 ; because its Interception driver prevents espanso from detecting keystrokes).

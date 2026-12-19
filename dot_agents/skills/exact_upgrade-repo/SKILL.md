@@ -79,15 +79,13 @@ configuration, not unrelated checkouts, global packages, the operating system, o
    used, not just declared. Fix upgrade-caused failures; never weaken tests, suppress errors, or disable security checks
    to obtain green results. Use existing WSL/container/remote environments for platform-specific checks when
    appropriate. Do not deploy to verify. If push was requested, also wait for CI and inspect its results.
-9. After upgrades, research improvement opportunities for every distinct inventoried dependency, including direct and
-   transitive packages, development/build tools, CI actions, and container images across workspaces, even if already
-   current or blocked. Use the dependency graph and project usage to assess relevance; reuse research for duplicates and
-   related packages. Check new features, language/runtime built-ins, maintained forks and alternatives, additional
-   dependencies, and other approaches that could improve performance, simplicity, security, or maintenance. Compare
-   promising options with keeping the current solution using credible sources, compatibility, maintenance, security,
-   privacy, license, cost, and migration effort. Mark unmeasured performance claims as unverified; do not invent
-   opportunities. Record coverage per dependency, including those with no useful option and those not checked, with
-   reasons for gaps.
+9. After upgrades, screen the complete inventory for improvement opportunities, including dependencies that are
+   current or blocked. Use the dependency graph, project usage, and evidence of maintenance, security, or migration
+   concerns to select what needs deeper research. If the user asks for exhaustive research, investigate each distinct
+   dependency, including transitive and build-only dependencies. Reuse evidence for duplicates and related packages.
+   Consider built-ins, upstream features, maintained alternatives, and simpler designs. Compare promising options with
+   keeping the current setup using credible evidence, compatibility, maintenance, security, privacy, license, cost,
+   and migration effort. Mark unmeasured performance claims as unverified. Report coverage, blockers, and meaningful gaps.
 10. Recheck outdated dependencies and the full diff against the initial state. Account for every discovered surface as
     updated, already current, blocked, or not checked. Remove task-owned temporary files and generated build artifacts;
     preserve intended lockfiles and user work. Stop when verified upgrades are applied and remaining blockers are
@@ -106,5 +104,5 @@ a merge, prerelease, or milestone.
 
 State when current versions or supported environments could not be verified; never claim everything is latest or working
 without evidence. Separately report actionable research recommendations with source links, expected benefits, tradeoffs,
-feasibility, and estimated effort; say if none were found. Summarize research coverage and list unchecked dependencies
-and reasons. Leave changes uncommitted by default.
+feasibility, and estimated effort; say if none were found. Distinguish screened groups, options investigated, and work
+blocked or not checked. Leave changes uncommitted by default.

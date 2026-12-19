@@ -35,7 +35,7 @@ cz_apply_files() {
 
 gp() {
   local branch
-  branch=$(git symbolic-ref --short HEAD)
+  branch=$(git symbolic-ref --short HEAD) || return
   if [ -z "$(git config "branch.${branch}.merge")" ]; then
     git push -u origin "$branch" "$@"
   else
@@ -44,14 +44,18 @@ gp() {
 }
 reset_file() {
   local branch
-  if git rev-parse --verify --quiet origin/main > /dev/null 2>&1; then
-    branch=main
-  elif git rev-parse --verify --quiet origin/master > /dev/null 2>&1; then
-    branch=master
-  else
-    echo "reset_file: cannot determine default branch" >&2; return 1
+  if [ "$#" -eq 0 ]; then
+    echo "Usage: reset_file <path>..." >&2
+    return 1
   fi
-  git checkout "origin/$branch" -- "$@"
+  for branch in refs/remotes/origin/main refs/remotes/origin/master; do
+    if git show-ref --verify --quiet "$branch"; then
+      git checkout "$branch" -- "$@"
+      return
+    fi
+  done
+  echo "reset_file: cannot determine default branch" >&2
+  return 1
 }
 ## Apps (complex)
 f() { if [ $# -eq 0 ]; then code .; else code "$@"; fi }

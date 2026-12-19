@@ -44,16 +44,12 @@ xx=95:"
 export ZSH_AI_PROVIDER="gemini"
 
 # Paths
+path=(
+  ~/.local/bin(N-/)                     # Local commands, mise, uv and pipx
+  "${path[@]}"
+  ~/.lmstudio/bin(N-/)                  # LM Studio CLI
+  ~/.cargo/bin(N-/)                     # Rust and Cargo
+  ~/.local/espanso_managed_bins(N-/)    # Chezmoi-managed command shims
+)
 
-# Function to safely append to PATH only if directory exists
-safe_append_to_path() {
-  if [[ -d "$1" ]]; then
-    export PATH="$PATH:$1"
-  fi
-}
-
-safe_append_to_path "$HOME/.lmstudio/bin" # LM Studio CLI
-safe_append_to_path "$HOME/.cargo/bin" # Rust/cargo
-safe_append_to_path "$HOME/.local/espanso_managed_bins" # Chezmoi-managed command shims.
-safe_append_to_path "$HOME/.local/bin" # By default, mise/uv/pipx setup puts shortcuts to ~/.local/bin.
-safe_append_to_path "$HOME/.antigravity/antigravity/bin" # Google Antigravity
+safe_source "$HOME/.orbstack/shell/init.zsh"

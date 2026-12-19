@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import tempfile
 
 OUTPUT_TEMPLATE = "%(title)s.%(ext)s"
@@ -32,29 +33,17 @@ def helium_cookie_args():
     return []
 
 
-def update_ytdlp():
-    subprocess.run(
-        [
-            "uv",
-            "tool",
-            "install",
-            "--force",
-            "--with",
-            "curl-cffi",
-            "--prerelease",
-            "allow",
-            "--upgrade",
-            "yt-dlp",
-        ],
-        check=True,
-    )
-
-
 def run_ytdlp(args, *, use_temp_downloads=False):
-    update_ytdlp()
     bin_dir = subprocess.check_output(["uv", "tool", "dir", "--bin"], text=True).strip()
     exe = "yt-dlp.exe" if os.name == "nt" else "yt-dlp"
-    command = [os.path.join(bin_dir, exe), *helium_cookie_args()]
+    executable = os.path.join(bin_dir, exe)
+    if not os.path.isfile(executable):
+        print(
+            "yt-dlp is not installed by uv. Run `make uv-packages` in the dotfiles repository.",
+            file=sys.stderr,
+        )
+        return 1
+    command = [executable, *helium_cookie_args()]
 
     if use_temp_downloads:
         cache_dir = os.path.expanduser(os.environ.get("XDG_CACHE_HOME", "~/.cache"))

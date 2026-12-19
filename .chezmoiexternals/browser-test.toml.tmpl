@@ -1,0 +1,15 @@
+{{- $url := "https://github.com/Mayurifag/browser-test/releases/download/v0.1.0/browser-test.tar.gz" -}}
+{{- $sha := "2dde4e6d4ca7cfae9601803d9814fbbf06b8c0a7bb1fbb94268bded23e348783" -}}
+[".local/espanso_managed_bins/browser-test"]
+type = "archive-file"
+url = "{{ $url }}"
+checksum.sha256 = "{{ $sha }}"
+path = "bin/browser-test"
+executable = true
+
+[".local/share/browser-test"]
+type = "archive"
+url = "{{ $url }}"
+checksum.sha256 = "{{ $sha }}"
+include = ["browser-mcp-template", "browser-mcp-template/**"]
+stripComponents = 1

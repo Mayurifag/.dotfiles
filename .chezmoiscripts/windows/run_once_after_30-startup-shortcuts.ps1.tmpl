@@ -9,9 +9,9 @@ $ahkSource = {{ template "windows-checkout-path" (dict "chezmoi" .chezmoi "path"
 $ahkShortcutPath = Join-Path $startupDir "ahkv2.ahk.lnk"
 
 if (-not (Test-Path $ahkSource)) {
-    Write-Host "[ahk] WARNING: AHK source file not found: $ahkSource" -ForegroundColor Yellow
-    Write-Host "     Shortcut not created. Ensure chezmoi source is populated." -ForegroundColor Yellow
-} else {
+    throw "AHK source file not found: $ahkSource"
+}
+if (-not (Test-Path $ahkShortcutPath)) {
     $shortcut = $ws.CreateShortcut($ahkShortcutPath)
     $shortcut.TargetPath = $ahkSource
     $shortcut.WorkingDirectory = Split-Path $ahkSource
@@ -23,13 +23,11 @@ if (-not (Test-Path $ahkSource)) {
     Write-Host "     Target:   $ahkSource"
 }
 
+{{ if stat "C:/Program Files/ShareX/ShareX.exe" -}}
 $sharexExe = "C:\Program Files\ShareX\ShareX.exe"
 $sharexShortcutPath = Join-Path $startupDir "ShareX.lnk"
 
-if (-not (Test-Path $sharexExe)) {
-    Write-Host "[sharex] WARNING: ShareX executable not found: $sharexExe" -ForegroundColor Yellow
-    Write-Host "     Shortcut not created. Install ShareX via winget and re-run 'chezmoi apply'." -ForegroundColor Yellow
-} else {
+if (-not (Test-Path $sharexShortcutPath)) {
     $shortcut = $ws.CreateShortcut($sharexShortcutPath)
     $shortcut.TargetPath = $sharexExe
     $shortcut.Arguments = "-silent"
@@ -41,3 +39,4 @@ if (-not (Test-Path $sharexExe)) {
     Write-Host "     Shortcut: $sharexShortcutPath"
     Write-Host "     Target:   $sharexExe"
 }
+{{ end -}}

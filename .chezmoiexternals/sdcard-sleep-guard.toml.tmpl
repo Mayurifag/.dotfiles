@@ -1,0 +1,6 @@
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.hostname "hostname") -}}
+[".local/share/sdcard-sleep-guard/sdcard-sleep-guard.c"]
+type = "file"
+url = "https://github.com/Mayurifag/sdcard-sleep-guard/releases/download/v0.1.0/sdcard-sleep-guard.c"
+checksum.sha256 = "e6e005465ff4d3cffac79875eab83c59f4e4445bc5ad35dd23a13d8827777e86"
+{{ end -}}

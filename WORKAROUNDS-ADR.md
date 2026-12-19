@@ -1,11 +1,11 @@
 # Temporary workarounds
 
-## Svelte language server provenance exception
+OpenCode plugin workarounds: [opencode-plugins](https://github.com/Mayurifag/opencode-plugins/blob/main/WORKAROUNDS-ADR.md).
 
-- Location: `dot_config/mise/config.toml.tmpl`, `npm:svelte-language-server`.
-- Svelte language server 0.18.6 needs both Svelte 4 and the Svelte 5 Prettier plugin. npm resolves the plugin against
-  Svelte 4; mise isolates the dependencies correctly.
-- The required `svelte@4.2.20` maintenance release lacks provenance, although the earlier Svelte 5.0.0 release has it.
-  Registry signatures and the upstream tag's package metadata were verified; these do not prove source provenance.
-- Remove the exact-version exception when the server no longer needs this release or its provenance becomes available.
-  Verify installation without the exception and formatting for both Svelte 4 and Svelte 5.
+## TypeScript language server fallback
+
+- Location: `install/npmfile`, `typescript@6.0.3`.
+- `typescript-language-server` 6.1.0 needs `tsserver.js` when the workspace has no compatible TypeScript installation.
+  TypeScript 7.0.2 does not ship that file. Use TypeScript 6 globally and the project's own compiler for builds.
+- Restore `typescript@latest` when `typescript-language-server --stdio` can initialize and return hover information
+  in an empty workspace with the latest global TypeScript.

@@ -1,3 +1,2 @@
 {{- printf "%s/%s" .model.provider .model.id -}}
 {{- if eq .model.speed "fast" }}-fast{{ end -}}
-{{- with get . "effort" }}#{{ . }}{{ end -}}

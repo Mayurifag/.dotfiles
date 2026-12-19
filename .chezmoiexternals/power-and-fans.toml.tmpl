@@ -1,0 +1,20 @@
+{{- $url := "https://github.com/Mayurifag/power-and-fans/releases/download/v0.2.0/power-and-fans.tar.gz" -}}
+{{- $sha := "7c1f32924e53e8df3886899bb1aebda9e14c21a027287b4013a3af63d79c6042" -}}
+{{ if eq .chezmoi.os "linux" -}}
+[".local/share/power-and-fans"]
+type = "archive"
+url = "{{ $url }}"
+checksum.sha256 = "{{ $sha }}"
+include = ["linux", "linux/**"]
+stripComponents = 1
+exact = true
+{{ else if eq .chezmoi.os "windows" -}}
+{{ range $name := list "energy" "energy.cmd" }}
+[".local/espanso_managed_bins/{{ $name }}"]
+type = "archive-file"
+url = "{{ $url }}"
+checksum.sha256 = "{{ $sha }}"
+path = "windows/{{ $name }}"
+executable = true
+{{ end -}}
+{{ end -}}

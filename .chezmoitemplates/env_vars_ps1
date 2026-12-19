@@ -20,6 +20,3 @@ if (-not $env:PYTHONPYCACHEPREFIX) {
     $env:PYTHONPYCACHEPREFIX = if ($env:XDG_CACHE_HOME) { "$env:XDG_CACHE_HOME\python\pycache" } else { "$HOME\.cache\python\pycache" }
 }
 $env:PROXIES_CFG = "$HOME\Code\proxies-cfg"
-{{- if eq .chezmoi.os "darwin" }}
-$env:COPYFILE_DISABLE = "1"
-{{- end }}

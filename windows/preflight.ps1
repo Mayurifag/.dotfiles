@@ -18,97 +18,49 @@ if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::
 
 $failed = @()
 
-# Check 1: git
-Write-Host -NoNewline "  git ............. "
-if (Get-Command git -ErrorAction SilentlyContinue) {
-  $gitVer = git --version 2>&1
-  Write-Host "PASS ($gitVer)" -ForegroundColor Green
-} else {
-  Write-Host "FAIL" -ForegroundColor Red
-  $failed += "git: not found. Run init.ps1 first (installs Git.Git via winget)."
+$miseShims = Join-Path $env:LOCALAPPDATA 'mise\shims'
+if ((Test-Path -LiteralPath $miseShims) -and ($env:PATH -split ';') -notcontains $miseShims) {
+  $env:PATH += ";$miseShims"
 }
 
-# Check 2: bash (Git Bash)
-Write-Host -NoNewline "  bash ............ "
-if (Get-Command bash -ErrorAction SilentlyContinue) {
-  $bashVer = bash --version 2>&1 | Select-Object -First 1
-  Write-Host "PASS ($bashVer)" -ForegroundColor Green
-} else {
-  Write-Host "FAIL" -ForegroundColor Red
-  $failed += "bash: not found. Git for Windows should provide it. Ensure 'C:\Program Files\Git\bin' is on PATH."
+$tools = [ordered]@{
+  git = 'Install Git for Windows with init.ps1.'
+  bash = 'Ensure C:\Program Files\Git\bin is on PATH.'
+  'git-crypt' = 'Install git-crypt with MSYS2 and rerun init.ps1 if the shim is missing.'
+  chezmoi = 'Run init.ps1 to install chezmoi with mise.'
+  ejson = 'Run init.ps1 to install ejson with mise.'
 }
-
-# Check 3: git-crypt
-Write-Host -NoNewline "  git-crypt ....... "
-if (Get-Command git-crypt -ErrorAction SilentlyContinue) {
-  $gitCryptVer = git-crypt --version 2>&1 | Select-Object -First 1
-  Write-Host "PASS ($gitCryptVer)" -ForegroundColor Green
-} else {
-  Write-Host "FAIL" -ForegroundColor Red
-  $failed += "git-crypt: not found. Install it with MSYS2 (pacman -S git-crypt) and rerun init.ps1 so the local shim is created."
-}
-
-# Check 4: chezmoi
-Write-Host -NoNewline "  chezmoi ......... "
-$chezmoiCmd = Get-Command chezmoi -ErrorAction SilentlyContinue
-if (!$chezmoiCmd) {
-  # Try mise shims directly
-  $miseShimPath = Join-Path $HOME ".local\share\mise\shims\chezmoi.cmd"
-  if (Test-Path $miseShimPath) { $chezmoiCmd = $miseShimPath }
-}
-if ($chezmoiCmd) {
-  $chezmoiVer = chezmoi --version 2>&1
-  Write-Host "PASS ($chezmoiVer)" -ForegroundColor Green
-} else {
-  Write-Host "FAIL" -ForegroundColor Red
-  $failed += "chezmoi: not found. Run init.ps1 first (installs via mise). Ensure mise shims are on PATH."
-}
-
-# Check 5: ejson
-Write-Host -NoNewline "  ejson ........... "
-if (Get-Command ejson -ErrorAction SilentlyContinue) {
-  Write-Host "PASS" -ForegroundColor Green
-} else {
-  # Try common go bin path
-  $goEjson = Join-Path $HOME "go\bin\ejson.exe"
-  if (Test-Path $goEjson) {
-    Write-Host "PASS (found at $goEjson — add Go bin to PATH)" -ForegroundColor Green
-  } else {
-    Write-Host "FAIL" -ForegroundColor Red
-    $failed += "ejson: not found. Run init.ps1 first (installs via 'go install'). Ensure Go bin dir is on PATH."
+foreach ($tool in $tools.Keys) {
+  Write-Host -NoNewline "  $($tool.PadRight(16, '.')) "
+  $command = Get-Command $tool -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
+  if ($command) {
+    $version = & $command --version 2>&1
+    if ($?) {
+      if ($tool -eq 'chezmoi') { $chezmoiCmd = $command }
+      Write-Host "PASS ($($version | Select-Object -First 1))" -ForegroundColor Green
+      continue
+    }
   }
+  Write-Host "FAIL" -ForegroundColor Red
+  $failed += "${tool}: not found or could not run. $($tools[$tool])"
 }
 
-# Check 6: ejson keys directory
 Write-Host -NoNewline "  ejson keys ...... "
-$ejsonKeysDir = Join-Path $HOME ".ejson\keys"
-if (Test-Path $ejsonKeysDir) {
-  $keyFiles = Get-ChildItem $ejsonKeysDir -File -ErrorAction SilentlyContinue
-  if ($keyFiles.Count -gt 0) {
-    Write-Host "PASS ($($keyFiles.Count) key(s) found)" -ForegroundColor Green
-  } else {
-    Write-Host "FAIL" -ForegroundColor Red
-    $failed += "ejson keys: directory exists but is empty. Symlink your keys directory."
-  }
-} else {
+$ejsonKeysDir = [Environment]::GetEnvironmentVariable('EJSON_KEYDIR', 'User')
+if (-not $ejsonKeysDir -or $env:EJSON_KEYDIR -ne $ejsonKeysDir) {
   Write-Host "FAIL" -ForegroundColor Red
-  $failed += 'ejson keys: directory not found. Run: New-Item -ItemType Directory -Force "$env:USERPROFILE\.ejson" | Out-Null; cmd /c mklink /D "%USERPROFILE%\.ejson\keys" "D:\OpenCloud\Personal\Software\dotfiles\ejson\keys"'
+  $failed += 'EJSON_KEYDIR: run init.ps1 and open a new terminal to load the user setting.'
+} elseif (-not (Test-Path -LiteralPath $ejsonKeysDir -PathType Container) -or
+          -not (Get-ChildItem -LiteralPath $ejsonKeysDir -File -ErrorAction SilentlyContinue)) {
+  Write-Host "FAIL" -ForegroundColor Red
+  $failed += 'ejson keys: EJSON_KEYDIR is missing, empty, or unreadable. Symlink the keys directory as described in windows/INSTRUCTION.md.'
+} else {
+  Write-Host "PASS" -ForegroundColor Green
 }
 
-# Check 7: EJSON_KEYDIR environment variable
-Write-Host -NoNewline "  EJSON_KEYDIR ..... "
-$ejsonKeyDirEnv = [System.Environment]::GetEnvironmentVariable("EJSON_KEYDIR", "User")
-if ($ejsonKeyDirEnv) {
-  Write-Host "PASS ($ejsonKeyDirEnv)" -ForegroundColor Green
-} else {
-  Write-Host "FAIL" -ForegroundColor Red
-  $failed += "EJSON_KEYDIR: not set. ejson defaults to /opt/ejson/keys which does not exist on Windows. Run init.ps1 or set manually: [System.Environment]::SetEnvironmentVariable('EJSON_KEYDIR', `"`$env:USERPROFILE\.ejson\keys`", 'User')"
-}
-
-# Check 8: SSH key loaded
 Write-Host -NoNewline "  ssh key ......... "
 $sshOutput = ssh-add -l 2>&1
-if ($LASTEXITCODE -eq 0 -and $sshOutput -notmatch "no identities") {
+if ($? -and $sshOutput) {
   $keyCount = ($sshOutput | Measure-Object -Line).Lines
   Write-Host "PASS ($keyCount key(s) loaded)" -ForegroundColor Green
 } else {
@@ -144,7 +96,7 @@ Read-Host "Press Enter to continue, or Ctrl+C to cancel"
 
 Write-Host ""
 Write-Host "Running chezmoi init..." -ForegroundColor Cyan
-chezmoi init git@github.com:Mayurifag/.dotfiles.git --ssh
+& $chezmoiCmd init git@github.com:Mayurifag/.dotfiles.git --ssh
 
 if ($LASTEXITCODE -eq 0) {
   Write-Host ""

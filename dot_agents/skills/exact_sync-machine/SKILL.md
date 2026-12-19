@@ -94,12 +94,11 @@ Process chezmoi first; finish fetching before any network-disruptive action. A r
 
 <project_specifics>
 
-- **chezmoi:** Review changed/local templates before `chezmoi status`, which can execute template commands. Inspect
-  target drift, scripts, and removals; apply relevant local edits without asking and exclude unrelated work. Never use
-  `--force` to overwrite conflicts or print rendered secrets. Compare manifests/mise config and run relevant existing
-  targets. Keep the running OpenCode executable pinned; defer disruptive service/executable updates until idle and
-  report them. Before an FAEX9 fan-control restart, require `modinfo -k "$(uname -r)" ec_sys` to succeed; otherwise
-  preserve the working controller and defer its restart until after reboot.
+- **chezmoi:** Follow `~/airules/chezmoi.md` for template review, status, diff, and apply scope. Apply relevant local
+  edits without asking and exclude unrelated work. Never use `--force` to overwrite conflicts or print rendered secrets.
+  Compare manifests and mise config; run relevant existing targets. Keep the running OpenCode executable pinned; defer
+  disruptive service/executable updates until idle and report them.
+  Use the service's chezmoi hook when available. If a prerequisite check fails, report it and defer the update.
 - **proxies-cfg:** Read `AGENTS.md`, `README.md`, and `~/airules/sing-box.md`, not `secrets.json`, `proxies.conf`, or
   runtime secrets. Update an already-installed/running service with the documented minimal operation, normally one
   `make setup`, then verify status/connectivity. Avoid routine `make restart` and repeated subscription fetches. Arrange

@@ -5,6 +5,24 @@ active Node installation.
 Mise pruning skips Node, Python, and Rust. Before removing an old runtime, check project pins, running processes, and
 references mise can miss: global npm packages, virtual environment paths, and Rustup overrides.
 
+## Standalone tools
+
+The files in `.chezmoiexternals/` pin GitHub release assets by version and SHA-256. After CI passes on the
+release commit, run the matching command in the tool's repository:
+
+~~~sh
+git -c tar.umask=0022 archive --format=tar.gz -o browser-test.tar.gz HEAD bin browser-mcp-template
+git -c tar.umask=0022 archive --format=tar.gz -o opencode-plugins.tar.gz HEAD plugins tui-plugins
+git -c tar.umask=0022 archive --format=tar.gz -o ubersicht-widgets.tar.gz HEAD widgets
+~~~
+
+For `sdcard-sleep-guard`, publish `sdcard-sleep-guard.c` directly. Attach each asset to a new GitHub release.
+Update its URL and digest in the matching template. Check `chezmoi diff` before applying.
+
+On machines with an existing browser-test template, close its Chrome session and move
+`$(chezmoi source-path)/browser-mcp-template/profile` to `~/.local/share/browser-test/profile`
+if the destination is absent. For a new template, follow `~/.local/share/browser-test/GENERATE.md` after applying.
+
 ## Retire the old Developer Cleanup job
 
 On an existing machine, pull the changes with `chezmoi update --apply=false` so you can retire the old job before

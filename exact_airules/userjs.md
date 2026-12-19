@@ -2,11 +2,6 @@
 
 Load `~/airules/userjs-usercss.md`.
 
-## Versioning
-
-- Check `git diff` against `HEAD`; for `.js` changes, bump its metadata patch version once per uncommitted diff, never
-  again if already changed.
-
 ## README
 
 - When adding README installation instructions, keep them concise and link the raw userscript for Tampermonkey.

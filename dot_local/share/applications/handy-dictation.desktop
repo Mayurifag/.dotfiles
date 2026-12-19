@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Toggle Handy Dictation
+TryExec=handy
+Exec=handy --toggle-transcription
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Ctrl+Alt+Space

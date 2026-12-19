@@ -26,6 +26,7 @@ zsh/.zsh_plugins.sh
 .chezmoiscripts/macos/**
 .config/macos/
 .config/karabiner/
+.config/ubersicht-widgets/
 .local/bin/mus-music-sync
 .local/share/automount/
 .local/share/launchd/
@@ -37,7 +38,7 @@ Library/
 {{- end }}
 
 {{ if and (eq .chezmoi.os "linux") (eq .chezmoi.hostname "steamdeck") -}}
-.chezmoiscripts/linux/run_once_setup-kanata.sh
+.chezmoiscripts/linux/setup-kanata.sh
 {{- end }}
 
 {{ if ne .chezmoi.os "linux" -}}

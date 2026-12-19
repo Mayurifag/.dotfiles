@@ -5,8 +5,9 @@
   command arguments, or environment variables. Do not print identifiers or links unless the user requests them.
 - Check the account access below before asking the user to perform Telegram setup manually. Use it for requested
   Telegram tasks, including creating channels and managing bots through the verified `@BotFather` account.
-- KeePassXC matches Telegram URLs broadly. Use the unique lookup URLs below, not `t.me` or `telegram.org`. These
+- KeePassXC matches Telegram URLs broadly. Use the unique lookup URLs in these rules, not `t.me` or `telegram.org`. These
   `.invalid` URLs identify vault entries, not network endpoints. Require exactly one match for each lookup.
+- Notification channels, bots, integrations, or alerts -> `telegram/notifications.md`.
 
 ## Secondary Account and Telethon
 
@@ -27,21 +28,3 @@
   access or change the downloader's legacy `config.yaml` or `.session` for general account tasks.
 - If authorization expires, stop and arrange direct user authentication; never ask for login codes or 2FA passwords in
   chat. Respect Telegram rate limits. Restrict reads and changes to the user's request.
-
-## Notification Channel
-
-- KeePassXC URL `https://telegram-notification-bot.invalid/` stores the raw Bot API token in the password field; the
-  username field identifies the bot.
-- Destination entry: `https://telegram-notifications.invalid/`. Its password field is JSON with `chat_id`,
-  `channel_title`, `channel_link`, `owner_user_id`, `bot_username`, and `bot_entry_url`. Load and check it before
-  sending.
-- Configure only requested sources and events; do not enable notifications for every agent task by default.
-- Prefer built-in Telegram integrations when they meet the credential-storage requirement. Ask before copying tokens
-  into another service's secret store. Otherwise use the Telegram Bot API; outbound alerts need no webhook or daemon.
-- Send alerts with Bot API `sendMessage` over HTTPS. Build token-bearing URLs only inside the process; sanitize network
-  errors because they can contain the token. Use the account API for account management, not routine bot alerts.
-- Give the bot only posting permission; Telegram also grants the implicit `other` management flag. Do not grant
-  member-management or other optional admin rights.
-- Keep alerts short and identify the source and event. Exclude secrets and sensitive payloads: Telegram bot messages are
-  not end-to-end encrypted. Verify new integrations with one clearly labeled, silent test alert to the confirmed
-  channel.

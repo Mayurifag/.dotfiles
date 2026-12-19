@@ -66,8 +66,8 @@ chezmoi apply
 
 ### AI model roles
 
-- Edit the `aiModels` entries in `.chezmoidata.toml`, then run `chezmoi apply` on each machine. The four shared roles
-  are `fast`, `usual`, `smart`, and `ultrathink`; the Gemini fallback has a separate entry.
+- Edit `aiModels.usual` and `aiModels.smart` in `.chezmoidata.toml`, then run `chezmoi apply` on each machine.
+  The Gemini fallback has a separate entry.
 - `speed = "fast"` selects the OpenCode `-fast` model and the Codex Fast tier. Codex Fast mode consumes the included
   allowance faster. The Codex and Vicinae Codex providers require models available through the signed-in account.
 - The Linux-only Qwen agent uses `aiModels.local`, separate from these chat roles.
@@ -75,7 +75,7 @@ chezmoi apply
 ### Vicinae setup
 
 - Vicinae Quick AI uses the built-in Codex provider. `Alt+Space` opens it on Windows and KDE; on macOS use
-  `Option+Command+Space`. KDE keeps KRunner on `Alt+F2`.
+  `Option+Command+Space`.
 - On Linux, Vicinae uses an isolated Codex home at `~/.local/share/vicinae/codex`. Authenticate it separately:
 
 ```bash
@@ -227,7 +227,6 @@ espanso start
 Dolphin: Alt+E # a-la macos
 Spectacle: Rectangular region on Alt+1 (Alt+!) # screenshot tool, I dont think I need other functions
 Yakuake: Alt+`, Ctrl+` # terminal. Alt+` for a-la macos
-Krunner: Meta+Space
 ```
 
 - Clean system time to time: `sudo systemctl enable --now yaycache.timer`
@@ -256,28 +255,24 @@ sudo ln /usr/lib/libffi.so /usr/lib/libffi.so.7
 
 ## Notes on repo
 
-- Repo is using [ejson](https://github.com/Shopify/ejson) with keys.ejson file. With the global git hooks below, you
-  just edit and commit; the hook encrypts the staged blob automatically. Manual escape hatch: `dec` / `enc` aliases.
+- This repo uses [ejson](https://github.com/Shopify/ejson) for `keys.ejson`. Run `ejson encrypt keys.ejson` before
+  staging edits.
 
 ### Global secret hooks
 
 `core.hooksPath = ~/.config/git/hooks` is set, so these run for every repo:
 
-- **pre-commit** — for each staged file matched by a provider (`*.ejson`, or any path with `filter=git-crypt` in
-  `.gitattributes`), the staged blob is encrypted in place via `git update-index --cacheinfo`. The working tree is never
-  touched, so a failed/aborted commit cannot leave you with an encrypted working copy. Plaintext under `git-crypt` scope
-  aborts with a hint to unlock.
-- **pre-push** — walks the commits in the push range, inspects only blobs matched by a provider, and refuses the push if
-  any blob is still plaintext. Belt-and-suspenders for `--no-verify` commits or rebase mistakes.
+- **pre-commit** — encrypts staged `*.ejson` values without changing the working copy. It rejects plaintext in
+  `git-crypt` files and checks the index again after each local hook.
+- **pre-push** — checks EJSON and `git-crypt` files in outgoing commits, including earlier versions of deleted files.
+  If the remote commit is missing locally, it checks the full local history of the outgoing ref.
 - **post-checkout** — auto-runs `git-sync --auto` (fetch/prune/ff/trim) on inferred cleanup branches with a clean
   working tree. Cleanup branches are remote HEAD targets, or tracking branches that already have other local branches
   merged in. Remote-backed local branches are protected while their upstream refs still exist.
 
-All three chain to a repo-local `.githooks/<hook>` or `.git/hooks/<hook>` if present, so per-repo hook frameworks (e.g.
-`pre-commit`, lefthook) keep working.
-
-Add a new provider by adding one `case` arm to each of `secrets_classify_paths`, `secrets_blob_is_plaintext`, and
-`secrets_encrypt_file` in `~/.config/git/hooks/_secrets-lib`.
+All three run executable hooks in the repository’s Git hooks directory. To run `.githooks/<hook>` from the working
+tree first, review the scripts and run `git config --local hooks.trustWorktree true` in that repo. This also applies
+to future checkouts. Use `git config --local --unset hooks.trustWorktree` to remove that trust.
 
 ## TODO
 

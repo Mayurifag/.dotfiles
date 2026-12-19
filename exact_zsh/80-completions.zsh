@@ -1,19 +1,19 @@
-# Enhanced make cmd
+if (( $+commands[mise] && $+functions[compdef] )); then
+  () {
+    local -a packaged=(${^fpath}/_mise(N))
+    (( $#packaged )) || source <(command mise completion zsh)
+  }
+fi
+
 _enhanced_make_completion() {
-  local dir="$PWD" depth
-  for depth in {0..3}; do
-    [[ "$dir" == / ]] && break
-    if [[ -f "$dir/Makefile" || -f "$dir/makefile" ]]; then
-      # Filter file targets, variable assignments, and Makefile itself.
-      local -a targets
-      targets=("${(@f)$(cd "$dir" && command make -qp | \
-        awk -F':' '/^[a-zA-Z0-9][^$#\/\t=]*:([^=]|$)/ {split($1,A,/ /);for(i in A)print A[i]}' | \
-        grep -vE '^(Makefile|makefile)$')}")
-      compadd -- $targets
-      return
-    fi
-    dir=${dir:h}
-  done
+  local REPLY
+  _make_directory "${words[@]}" || { _make "$@"; return; }
+  local -a targets
+  targets=("${(@f)$(builtin cd -- "$REPLY" && command make -qp |
+    awk -F':' '/^[a-zA-Z0-9][^$#\/\t=]*:([^=]|$)/ && $1 !~ /^(GNUmakefile|Makefile|makefile)$/ {print $1}')}")
+  compadd -- $targets
 }
 
-compdef _enhanced_make_completion make
+if (( $+functions[compdef] )); then
+  compdef _enhanced_make_completion make
+fi

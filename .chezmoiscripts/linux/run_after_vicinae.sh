@@ -5,25 +5,23 @@ command -v vicinae >/dev/null 2>&1 || exit 0
 
 echo '[chezmoi] running linux/vicinae'
 
-systemctl --user daemon-reload
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/vicinae"
-mkdir -p "$state_dir"
 refresh_service() {
   service=$1
-  # Preserve explicit masks while enabling fresh installs as before.
   case "$(systemctl --user is-enabled "$service" || true)" in
   masked | masked-runtime) return 0 ;;
   esac
   systemctl --user enable "$service"
   unit=$(systemctl --user cat "$service")
   checksum=$(printf '%s\n' "$unit" | sha256sum)
+  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/vicinae"
   stamp="$state_dir/$service.sha256"
-  previous=$(cat "$stamp" 2>/dev/null || true)
-  if ! systemctl --user is-active --quiet "$service"; then
-    systemctl --user start "$service"
-  elif test "$checksum" != "$previous"; then
+  if systemctl --user is-active --quiet "$service"; then
+    test "$checksum" != "$(cat "$stamp" 2>/dev/null || true)" || return 0
     systemctl --user restart "$service"
+  else
+    systemctl --user start "$service"
   fi
+  mkdir -p "$state_dir"
   printf '%s\n' "$checksum" >"$stamp"
 }
 refresh_service vicinae.service

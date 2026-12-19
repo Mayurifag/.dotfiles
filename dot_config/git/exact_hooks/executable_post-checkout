@@ -1,9 +1,5 @@
 #!/bin/bash
-# Post-checkout script to clean merged branches
-# Its done in background async in new process to not hold the thread you are on
 set -euo pipefail
-
-zero_sha=0000000000000000000000000000000000000000
 
 worktree_is_clean() {
   git diff --quiet && git diff --cached --quiet
@@ -41,28 +37,7 @@ fi
 script_path="$0"
 [[ "$script_path" == /* ]] || script_path="$PWD/$script_path"
 
-hooks_dir="${script_path%/*}"
-hook_name="${script_path##*/}"
-
-run_chain() {
-  local rc=0 git_dir candidate
-  git_dir=$(git rev-parse --git-common-dir) || return
-  [[ "$git_dir" == /* ]] || git_dir="$PWD/$git_dir"
-
-  for candidate in "$PWD/.githooks/$hook_name" "$git_dir/hooks/$hook_name"; do
-    if [[ -x "$candidate" && "$candidate" != "$hooks_dir/$hook_name" ]]; then
-      "$candidate" "$@" || rc=$?
-    fi
-  done
-
-  return "$rc"
-}
-
-cleanup() {
-  local rc=$?
-  run_chain "$@" || rc=$?
-  exit "$rc"
-}
+. "${0%/*}/_secrets-lib"
 
 start_worker() {
   local repo_dir="$PWD"
@@ -73,13 +48,8 @@ start_worker() {
   )
 }
 
-main() {
-  trap 'cleanup "$@"' EXIT
-
-  [[ "${3:-0}" == "1" ]] || exit 0
-  [[ "${1:-}" != "$zero_sha" ]] || exit 0
-
+if [[ "${3:-0}" == 1 && ! "${1:-}" =~ ^0+$ ]]; then
   start_worker
-}
+fi
 
-main "$@"
+run_repo_hooks "$@"

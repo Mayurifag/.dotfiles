@@ -1,7 +1,3 @@
-# Stick this in your home directory and point your Global Git config at it by running:
-#
-#  $ git config --global core.attributesfile ~/.gitattributes
-
 # Line endings — defaults for repos without their own .gitattributes.
 # Local repo rules override these. Force LF in working tree on all OSes.
 * text=auto eol=lf
@@ -51,6 +47,4 @@
 *.el    diff=lisp
 *.js    diff=javascript
 *.ts    diff=javascript
-*.m     diff=objc
-*.mm    diff=objc
 *.erb   diff=erb

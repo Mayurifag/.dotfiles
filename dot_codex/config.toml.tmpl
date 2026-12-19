@@ -1,13 +1,11 @@
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 allow_login_shell = false
-model_reasoning_effort = {{ .aiModels.usual.effort | toJson }}
 model = {{ .aiModels.usual.id | toJson }}
 {{- if eq .aiModels.usual.speed "fast" }}
 service_tier = "fast"
 {{- end }}
 personality = "none"
-plan_mode_reasoning_effort = {{ .aiModels.usual.planEffort | toJson }}
 suppress_unstable_features_warning = true
 
 [analytics]
@@ -18,7 +16,7 @@ enabled = false
 
 [features]
 apps = false
-fast_mode = false
+fast_mode = {{ eq .aiModels.usual.speed "fast" }}
 shell_snapshot = false
 undo = true
 

@@ -11,4 +11,4 @@
   required workflows with specific exceptions; test effective permissions after changes. Prompts are guidance, not
   enforcement, and `--auto` approves requests that are not explicitly denied.
 - Secret-safe inspection of inventories, rendered config, auth, and service files -> `~/airules/passwords.md`.
-- Pin the live mise version before staging major upgrades; installs can move `latest` aliases before config applies.
+- Upgrading OpenCode, its launcher or runtime, or cleaning old installs -> `~/airules/installation/upgrades.md`

@@ -16,7 +16,7 @@ prg() {
   local current branch answer merged
   local -a branches
   current=$(git branch --show-current) || return
-  merged=$(git for-each-ref --merged=HEAD --format='%(refname:short)' refs/heads/) || return
+  merged=$(git for-each-ref --merged=HEAD --format='%(refname:strip=2)' refs/heads/) || return
   for branch in "${(@f)merged}"; do
     [[ -z $branch || $branch == "$current" || $branch == main || $branch == master ]] && continue
     branches+=("$branch")
@@ -91,21 +91,15 @@ gcd() {
 }
 
 grom() {
-  if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-    GIT_BRANCH=main
-  elif git rev-parse --verify --quiet origin/master >/dev/null 2>&1; then
-    GIT_BRANCH=master
-  elif git rev-parse --verify --quiet origin/dev >/dev/null 2>&1; then
-    GIT_BRANCH=dev
-  elif git rev-parse --verify --quiet origin/source >/dev/null 2>&1; then
-    GIT_BRANCH=source
-  else
-    echo "Neither 'origin/main', 'origin/master' nor 'origin/dev' branch exists."
+  local -a candidates=(refs/remotes/origin/{main,master,dev,source}) available
+  available=($(git for-each-ref --format='%(refname)' "${candidates[@]}")) || return
+  local -a matches=("${(@)candidates:*available}")
+  if (( ! $#matches )); then
+    echo "No origin/main, origin/master, origin/dev, or origin/source branch exists." >&2
     return 1
   fi
 
-  LEFTHOOK=0 git rebase -i "origin/$GIT_BRANCH"
-  git submodule update --init --recursive
+  LEFTHOOK=0 git rebase -i "$matches[1]" && git submodule update --init --recursive
 }
 
 remove_audio() {
@@ -116,66 +110,34 @@ ports() {
   sudo lsof -iTCP -sTCP:LISTEN -n -P | awk 'NR>1 {print $9, $1, $2}' | sed 's/.*://' | while read port process pid; do echo "Port $port: $(ps -p $pid -o command= | sed 's/^-//') (PID: $pid)"; done | sort -n
 }
 
-# Function to open Code, automatically with dev container if available
-# Prevents accidental opening in home (~) or root (/) directories
-unalias f 2>/dev/null
-f() {
-  local current_dir
-  current_dir=$(pwd)
-
-  # Check if we're in home directory or root directory
-  if [[ "$current_dir" == "$HOME" ]] || [[ "$current_dir" == "/" ]]; then
-    echo "Error: Refusing to open VS Code in potentially unsafe directory: $current_dir" >&2
-    echo "Please navigate to a specific project directory first." >&2
-    return 1
-  fi
-
-  code .
-}
-
-# Move a file or directory and create a symbolic link at the original location
-# pointing to the new location.
-# Usage: mvln <source> <destination>
 mvln() {
   if ((ARGC != 2)); then
     echo "Usage: mvln <source> <destination>" >&2
     return 1
   fi
 
-  local source="${1%/}" # Ensure no trailing slash on source
-  local dest="$2"
-  local source_base
-  source_base=$(basename "$source")
+  local source="${1%/}" target="$2"
 
   if [ ! -e "$source" ]; then
     echo "mvln: source '$source' does not exist" >&2
     return 1
   fi
 
-  # Determine the final path of the moved source
-  local target_path
-  if [ -d "$dest" ]; then
-    # Destination is a directory, so the final path will be inside it.
-    target_path="${dest%/}/$source_base"
-  else
-    # Destination is a file path.
-    target_path="$dest"
-  fi
-
-  # Perform the move
-  if mv -v "$source" "$dest"; then
-    # After a successful move, create the symlink.
-    # We need the absolute path of the new location for the symlink.
-    local abs_target_path
-    # This correctly resolves the absolute path regardless of whether target_path is relative or absolute.
-    abs_target_path="$(cd "$(dirname "$target_path")" && pwd)/$(basename "$target_path")"
-
-    # Link back to the original source path
-    ln -s "$abs_target_path" "$source"
-  else
-    echo "mvln: 'mv' command failed." >&2
+  [[ -d "$target" ]] && target="${target%/}/${source:t}"
+  if [[ -L "$target" ]]; then
+    echo "mvln: refusing to overwrite '$target'" >&2
     return 1
   fi
+  if [[ -L "$source" && "${source:h:P}" != "${target:h:P}" && "$(readlink -- "$source")" != /* ]]; then
+    echo "mvln: moving a relative symlink to another directory would change its target" >&2
+    return 1
+  fi
+  mv -vn -- "$source" "$2" || return
+  if [[ -e "$source" || -L "$source" ]]; then
+    echo "mvln: refusing to overwrite '$target'" >&2
+    return 1
+  fi
+  ln -s -- "${target:h:P}/${target:t}" "$source"
 }
 
 lnsf() {
@@ -190,8 +152,11 @@ cleaner() {
   _cleaner_confirm() {
     local prompt="$1 (Y/n) "
     local response
-    read "response?$prompt"
-    [[ "$response" != [nN] ]]
+    read "response?$prompt" || return 1
+    case "$response" in
+      "" | [Yy] | [Yy][Ee][Ss]) return 0 ;;
+      *) return 1 ;;
+    esac
   }
 
   _cleaner_run() {
@@ -211,15 +176,15 @@ cleaner() {
   if_command_exists uv && _cleaner_run "uv cache" uv cache clean
   if_command_exists cargo && _cleaner_run "cargo cache" cargo cache -a
   if_command_exists gem && _cleaner_run "old gem versions" gem cleanup
-  if_command_exists claude && _cleaner_run "Claude Code cache" claude-clean
+  if_command_exists claude-clean && _cleaner_run "Claude Code cache" claude-clean
 
   echo "Cleaning process finished."
 }
 
 fixntfs() {
-  lsblk -f -n -l -o NAME,FSTYPE,LABEL,UUID | awk '$2=="ntfs"{print "/dev/"$1, $3, $4}' | while read -r device label uuid; do
-    local display_label="${label:-<no label>}"
-    echo "--- Checking $device ($display_label) ---"
+  local device uuid response mount_point
+  while read -r -u 3 device uuid; do
+    echo "--- Checking $device (${uuid:-<no UUID>}) ---"
 
     if findmnt -n --source "$device" >/dev/null; then
       echo "Status: Already mounted. Skipping."
@@ -227,7 +192,6 @@ fixntfs() {
       continue
     fi
 
-    local mount_point
     # Try to find mount point by device, then by UUID from /etc/fstab
     mount_point=$(findmnt -n -o TARGET --source "$device" 2>/dev/null)
     if [[ -z "$mount_point" ]]; then
@@ -246,8 +210,8 @@ fixntfs() {
       echo "Success: Mounted successfully at $mount_point."
     else
       echo "Failure: Could not mount partition."
-      read "response?Attempt to fix with 'ntfsfix -bd'? (Y/n) "
-      if [[ -z "$response" || "$response" =~ ^[Yy]$ ]]; then
+      if read -r "response?Attempt to fix with 'ntfsfix -bd'? (Y/n) " &&
+         [[ -z "$response" || "$response" == [Yy] ]]; then
         echo "Running: sudo ntfsfix -bd $device"
         sudo ntfsfix -bd "$device"
         echo "Fix attempt finished. Retrying mount..."
@@ -259,13 +223,23 @@ fixntfs() {
       fi
     fi
     echo ""
-  done
+  done 3< <(lsblk -n -l -o NAME,FSTYPE,UUID | awk '$2=="ntfs"{print "/dev/"$1, $3}')
 }
 
 cs-unban-me() {
   local MY_IP
 
   MY_IP=$(curl -fs https://api.ipify.org) || return 1
+  MY_IP=$(python3 -I -c '
+import ipaddress, sys
+try:
+    address = ipaddress.ip_address(sys.stdin.read().strip())
+except ValueError:
+    sys.exit("Invalid public IP address")
+if getattr(address, "scope_id", None):
+    sys.exit("Unexpected scoped IPv6 address")
+print(address)
+' <<< "$MY_IP") || return 1
 
   ssh -T \
     -o RemoteCommand=none \
@@ -297,24 +271,37 @@ q() {
   fi
 }
 
-# enhanced make command that finds Makefile in parent directories
-make() {
-  local dir="$PWD" depth
+_make_directory() {
+  local arg depth dir="$PWD"
+  for arg; do
+    case "$arg" in
+      --) break ;;
+      -C*|-f*|--directory|--directory=*|--file|--file=*|--makefile|--makefile=*) return 1 ;;
+    esac
+  done
   for depth in {0..3}; do
-    [[ "$dir" == / ]] && break
-    if [[ -f "$dir/Makefile" || -f "$dir/makefile" ]]; then
-      [[ "$dir" == "$PWD" ]] || echo "Makefile found in: $dir" >&2
-      (cd "$dir" && command make "$@")
-      return $?
+    if [[ -f "$dir/GNUmakefile" || -f "$dir/Makefile" || -f "$dir/makefile" ]]; then
+      REPLY=$dir
+      return 0
     fi
+    [[ "$dir" == / ]] && break
     dir=${dir:h}
   done
-  echo "No Makefile found in current or parent directories." >&2
-  command make "$@"
+  return 1
+}
+
+make() {
+  local REPLY
+  if _make_directory "$@" && [[ "$REPLY" != "$PWD" ]]; then
+    print -ru2 -- "Makefile found in: $REPLY"
+    (builtin cd -- "$REPLY" && command make "$@")
+  else
+    command make "$@"
+  fi
 }
 
 function cd {
-  if if_command_exists zoxide; then
+  if (( $+functions[z] )); then
     z "$@"
   else
     builtin cd "$@"

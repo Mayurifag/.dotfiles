@@ -135,7 +135,8 @@ def git(repo, *args, check=True, timeout=15, input=None, binary=False):
 
 
 def repository(path):
-    return Path(git(path, "rev-parse", "--show-toplevel").stdout.strip()).resolve()
+    root = git(path, "rev-parse", "--show-toplevel").stdout.removesuffix("\n")
+    return Path(root).resolve()
 
 
 def source_dir():
@@ -148,7 +149,7 @@ def source_dir():
         timeout=15,
         check=True,
     )
-    return Path(result.stdout.strip()).resolve()
+    return Path(result.stdout.removesuffix("\n")).resolve()
 
 
 def require_scope(path):
@@ -359,6 +360,16 @@ def begin(record, repo, head, branch, base=None):
     return entry
 
 
+def git_paths(repo, names):
+    arguments = [argument for name in names for argument in ("--git-path", name)]
+    paths = git(
+        repo, "rev-parse", "--path-format=absolute", *arguments
+    ).stdout.splitlines()
+    if len(paths) != len(names):
+        raise ValueError("cannot inspect Git paths")
+    return [Path(path) for path in paths]
+
+
 def operation_in_progress(repo):
     names = (
         "MERGE_HEAD",
@@ -370,39 +381,14 @@ def operation_in_progress(repo):
         "BISECT_LOG",
         "index.lock",
     )
-    arguments = [argument for name in names for argument in ("--git-path", name)]
-    paths = git(
-        repo, "rev-parse", "--path-format=absolute", *arguments
-    ).stdout.splitlines()
-    if len(paths) != len(names):
-        raise ValueError("cannot inspect Git operation state")
-    for name, path in zip(names, paths):
-        if Path(path).exists():
+    for name, path in zip(names, git_paths(repo, names)):
+        if path.exists():
             return name
     return None
 
 
-def hook_paths(repo, names):
-    arguments = [
-        argument for name in names for argument in ("--git-path", f"hooks/{name}")
-    ]
-    paths = git(
-        repo, "rev-parse", "--path-format=absolute", *arguments
-    ).stdout.splitlines()
-    if len(paths) != len(names):
-        raise ValueError("cannot inspect Git hooks")
-    return {name: Path(path) for name, path in zip(names, paths)}
-
-
-def check_hooks(repo, names, head=None, target=None):
-    paths = hook_paths(repo, names)
-    for name, path in paths.items():
-        if path.exists() or path.is_symlink():
-            raise ValueError(f"active {name} hook requires manual review")
-
-    if not head or not target:
-        return
-    changes = git(
+def changed_paths(repo, head, target):
+    return git(
         repo,
         "diff",
         "--no-ext-diff",
@@ -413,15 +399,48 @@ def check_hooks(repo, names, head=None, target=None):
         head,
         target,
         binary=True,
-    ).stdout.split(b"\0")
+    ).stdout
+
+
+def check_hooks(repo, names, changes=b""):
+    paths = git_paths(repo, [f"hooks/{name}" for name in names])
+    probe = f"sync-machine-{os.urandom(16).hex()}"
+    for name, path in zip(names, paths):
+        if path.exists() or path.is_symlink():
+            raise ValueError(f"active {name} hook requires manual review")
+        result = git(
+            repo,
+            "-c",
+            f"hook.{probe}.event={name}",
+            "-c",
+            f"hook.{probe}.command=true",
+            "hook",
+            "list",
+            "-z",
+            name,
+            check=False,
+            binary=True,
+        )
+        if (
+            result.returncode
+            or result.stderr
+            or not result.stdout.endswith(b"\0")
+            or probe.encode() not in result.stdout.split(b"\0")
+        ):
+            raise ValueError(f"cannot inspect {name} hooks with git hook list")
+        if result.stdout != probe.encode() + b"\0":
+            raise ValueError(f"active {name} hook requires manual review")
+
+    if not changes:
+        return
 
     def normalized(path):
         return unicodedata.normalize(
             "NFC", path.decode("utf-8", "surrogateescape")
         ).casefold()
 
-    changes = {normalized(path) for path in changes if path}
-    for name, path in paths.items():
+    changes = {normalized(path) for path in changes.split(b"\0") if path}
+    for name, path in zip(names, paths):
         for directory in {path.parent, path.resolve().parent}:
             try:
                 relative = directory.relative_to(repo)
@@ -442,7 +461,7 @@ def check_hooks(repo, names, head=None, target=None):
                 raise ValueError(f"incoming {name} hook requires manual review")
 
 
-def check_filters(repo, head=None, target=None):
+def check_filters(repo, changes=b"", *, revisions=()):
     configured = git(
         repo,
         "config",
@@ -462,25 +481,11 @@ def check_filters(repo, head=None, target=None):
         for name in configured.stdout.split(b"\0")
         if name
     }
-    paths = git(repo, "ls-files", "-z", binary=True).stdout
-    if head and target:
-        paths += git(
-            repo,
-            "diff",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            head,
-            target,
-            binary=True,
-        ).stdout
+    paths = git(repo, "ls-files", "-z", binary=True).stdout + changes
     if not paths:
         return
-    sources = ((), ("--cached",))
-    if head and target:
-        sources += ((f"--source={head}",), (f"--source={target}",))
+    sources = [(), ("--cached",)]
+    sources.extend((f"--source={revision}",) for revision in revisions)
     for source in sources:
         result = git(
             repo,
@@ -497,6 +502,18 @@ def check_filters(repo, head=None, target=None):
             raise ValueError("cannot inspect Git filter attributes")
         if any(value in drivers for value in values[2::3]):
             raise ValueError("configured Git filters require manual review")
+
+
+def local_work(repo):
+    return bool(
+        git(
+            repo,
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+            "--ignore-submodules=all",
+        ).stdout
+    )
 
 
 def ignored_work(repo):
@@ -546,29 +563,24 @@ def upstream(repo, branch):
         or "::" in addresses[0]
     ):
         raise ValueError("unsupported or missing remote URL")
-    return remote, ref
+    tracking = git(
+        repo, "for-each-ref", "--format=%(upstream)", branch
+    ).stdout.removesuffix("\n")
+    if (
+        not tracking.startswith("refs/remotes/")
+        or git(repo, "check-ref-format", tracking, check=False).returncode
+    ):
+        raise ValueError("upstream must map to a remote-tracking ref")
+    if git(repo, "symbolic-ref", "--quiet", tracking, check=False).returncode != 1:
+        raise ValueError("symbolic upstream tracking ref requires manual review")
+    return remote, ref, tracking
 
 
-def upstream_head(repo):
-    result = git(repo, "rev-parse", "--verify", "@{upstream}^{commit}", check=False)
+def upstream_head(repo, tracking):
+    result = git(repo, "rev-parse", "--verify", f"{tracking}^{{commit}}", check=False)
     if result.returncode:
         raise ValueError("upstream tracking ref unavailable")
     return result.stdout.strip()
-
-
-def upstream_ref(repo):
-    result = git(repo, "rev-parse", "--symbolic-full-name", "@{upstream}", check=False)
-    ref = result.stdout.strip()
-    if (
-        result.returncode
-        or not ref.startswith("refs/remotes/")
-        or git(repo, "check-ref-format", ref, check=False).returncode
-    ):
-        raise ValueError("upstream must map to a remote-tracking ref")
-    symbolic = git(repo, "symbolic-ref", "--quiet", ref, check=False)
-    if symbolic.returncode != 1:
-        raise ValueError("symbolic upstream tracking ref requires manual review")
-    return ref
 
 
 def fetch_failure(result):
@@ -591,8 +603,7 @@ def fetch(repo, directory, allow_hooks=False):
             raise ValueError("detached or unborn branch")
         if operation_in_progress(repo):
             raise ValueError("a Git operation is already in progress")
-        remote, ref = upstream(repo, branch)
-        tracking = upstream_ref(repo)
+        remote, ref, tracking = upstream(repo, branch)
         if not allow_hooks:
             check_hooks(repo, ("reference-transaction",))
         result = git(
@@ -612,7 +623,7 @@ def fetch(repo, directory, allow_hooks=False):
         )
         if result.returncode:
             raise ValueError(fetch_failure(result))
-        return upstream_head(repo)
+        return upstream_head(repo, tracking)
 
 
 def observe(repo, directory, expected_head, expected_branch):
@@ -629,7 +640,7 @@ def observe(repo, directory, expected_head, expected_branch):
             write_record(path, record)
 
 
-def inspect(repo, directory, do_fetch=False, initialize=False, allow_filters=False):
+def inspect(repo, directory, do_fetch=False, allow_filters=False):
     result = {"repo": str(repo)}
     try:
         result.update(status(repo, directory))
@@ -637,7 +648,7 @@ def inspect(repo, directory, do_fetch=False, initialize=False, allow_filters=Fal
         if not head or not branch:
             result["issue"] = "detached or unborn branch"
             return result
-        if initialize and not result["checkpoint"] and not result["pending"]:
+        if do_fetch and not result["checkpoint"] and not result["pending"]:
             observe(repo, directory, head, branch)
             result.update(status(repo, directory))
         result["submodule_status_unknown"] = has_submodules(repo)
@@ -646,49 +657,35 @@ def inspect(repo, directory, do_fetch=False, initialize=False, allow_filters=Fal
                 check_filters(repo)
             except ValueError as error:
                 result["filter_issue"] = str(error)
-        if result.get("filter_issue"):
-            result["dirty"] = None
-        else:
-            result["dirty"] = bool(
-                git(
-                    repo,
-                    "status",
-                    "--porcelain",
-                    "--untracked-files=normal",
-                    "--ignore-submodules=all",
-                ).stdout
-            )
+        result["dirty"] = None if result.get("filter_issue") else local_work(repo)
         result["ignored"] = ignored_work(repo)
         result["operation"] = operation_in_progress(repo)
-        remote, ref = upstream(repo, branch)
+        remote, ref, tracking = upstream(repo, branch)
         result["upstream"] = f"{remote}/{ref.removeprefix('refs/heads/')}"
         if result["operation"]:
             result["issue"] = "a Git operation is already in progress"
             return result
-        target = fetch(repo, directory) if do_fetch else upstream_head(repo)
+        target = fetch(repo, directory) if do_fetch else upstream_head(repo, tracking)
         counts = git(
             repo, "rev-list", "--left-right", "--count", f"{head}...{target}"
         ).stdout.split()
         result.update(target=target, ahead=int(counts[0]), behind=int(counts[1]))
         if result["behind"]:
-            paths = git(
-                repo,
-                "diff",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-renames",
-                "--name-only",
-                head,
-                target,
-            ).stdout.splitlines()
-            result["changed_paths"] = paths[:100]
+            paths = (
+                changed_paths(repo, head, target).removesuffix(b"\0").split(b"\0", 100)
+            )
+            result["changed_paths"] = [
+                os.fsdecode(path) for path in paths[:100] if path
+            ]
             result["changed_paths_truncated"] = len(paths) > 100
     except (ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
         result["issue"] = str(error)
     return result
 
 
-def scan(directory, do_fetch, initialize=False):
+def scan(directory, do_fetch, bootstrap_from=None):
+    if do_fetch:
+        recover_bootstrap(directory, bootstrap_from)
     paths = [source_dir()]
     code = Path.home() / "Code"
     if code.is_dir():
@@ -712,9 +709,7 @@ def scan(directory, do_fetch, initialize=False):
         except (ValueError, OSError, subprocess.SubprocessError):
             skipped.append(str(candidate))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(
-            pool.map(lambda repo: inspect(repo, directory, do_fetch, initialize), repos)
-        )
+        results = list(pool.map(lambda repo: inspect(repo, directory, do_fetch), repos))
     return {"remote_checked": do_fetch, "repositories": results, "skipped": skipped}
 
 
@@ -792,8 +787,8 @@ def advance(
         head, branch = checked_head(repo, expected_head, expected_branch)
         if operation_in_progress(repo):
             raise ValueError("a Git operation is already in progress")
-        upstream(repo, branch)
-        if upstream_head(repo) != target:
+        _, _, tracking = upstream(repo, branch)
+        if upstream_head(repo, tracking) != target:
             raise ValueError("upstream changed since inspection")
         if target == head or is_ancestor(repo, target, head):
             return {
@@ -804,14 +799,16 @@ def advance(
         if not is_ancestor(repo, head, target):
             raise ValueError("branch and upstream diverged")
         check_live_mounts(repo, allow_live_mounts)
+        changes = (
+            b"" if allow_filters and allow_hooks else changed_paths(repo, head, target)
+        )
         if not allow_filters:
-            check_filters(repo, head, target)
+            check_filters(repo, changes, revisions=(head, target))
         if not allow_hooks:
             check_hooks(
                 repo,
                 ("reference-transaction", "post-index-change", "post-merge"),
-                head,
-                target,
+                changes,
             )
         record = read_record(path, repo)
         if any(
@@ -904,6 +901,10 @@ def launch(directory, preview, bootstrap_from=None):
                         "local work" if item.get("dirty") else None,
                         "ignored files" if item.get("ignored") else None,
                         "follow-up pending" if item.get("needs_review") else None,
+                        "unfinished work on "
+                        + ", ".join(item["other_pending_branches"])
+                        if item.get("other_pending_branches")
+                        else None,
                     ]
                     print(
                         f"{item['repo']}: {', '.join(flag for flag in flags if flag) or 'no local issues'}"
@@ -918,11 +919,10 @@ def launch(directory, preview, bootstrap_from=None):
                     )
                 return 0
             executable = opencode_executable()
-            recover_bootstrap(directory, bootstrap_from)
             print(
                 "Checking configured upstreams; this may take a moment...", flush=True
             )
-            inventory = scan(directory, True, initialize=True)
+            inventory = scan(directory, True, bootstrap_from)
             fd, snapshot = tempfile.mkstemp(
                 prefix="scan-", suffix=".json", dir=directory
             )
@@ -990,34 +990,19 @@ def main():
     ):
         subparser = subcommands.add_parser(action, allow_abbrev=False)
         subparser.add_argument("--repo", required=True, type=Path)
-        if action in (
-            "baseline",
-            "begin",
-            "finish",
-            "action-start",
-            "action-start-dirty",
-            "action-done",
-            "action-resolve",
-            "advance",
-            "advance-with-hooks",
-            "advance-reviewed",
-        ):
-            subparser.add_argument("--head", required=True)
+        if action in ("status", "inspect-reviewed", "fetch", "fetch-with-hooks"):
+            continue
+        subparser.add_argument("--head", required=True)
         if action in ("baseline", "begin"):
             subparser.add_argument("--base")
-        if action in (
-            "action-start",
-            "action-start-dirty",
-            "action-done",
-            "action-resolve",
-        ):
+        if action.startswith("action-"):
             subparser.add_argument("--action-name", required=True)
         if action == "action-resolve":
             subparser.add_argument("--action-head", required=True)
             subparser.add_argument(
                 "--result", choices=("done", "not-applied", "sufficient"), required=True
             )
-        if action in ("advance", "advance-with-hooks", "advance-reviewed"):
+        if action.startswith("advance"):
             subparser.add_argument("--branch", required=True)
             subparser.add_argument("--target", required=True)
             subparser.add_argument("--allow-live-mounts", action="store_true")
@@ -1025,117 +1010,51 @@ def main():
 
     if args.action == "launch":
         return launch(args.state_dir, args.preview, args.bootstrap_from)
+    print(json.dumps(run_command(args)))
+    return 0
+
+
+def run_command(args):
     if (
         args.action not in ("scan", "status") or (args.action == "scan" and args.fetch)
     ) and session_kind(args.state_dir) == b"preview":
         raise ValueError("updates are not allowed during an aisync preview")
     if args.action == "scan":
-        print(json.dumps(scan(args.state_dir, args.fetch, initialize=args.fetch)))
-        return 0
+        return scan(args.state_dir, args.fetch)
     repo = require_scope(args.repo)
     if args.action in ("fetch", "fetch-with-hooks"):
-        print(
-            json.dumps(
-                {
-                    "repo": str(repo),
-                    "target": fetch(
-                        repo, args.state_dir, args.action == "fetch-with-hooks"
-                    ),
-                }
-            )
+        target = fetch(
+            repo, args.state_dir, allow_hooks=args.action == "fetch-with-hooks"
         )
-        return 0
-    if args.action in ("advance", "advance-with-hooks", "advance-reviewed"):
-        print(
-            json.dumps(
-                advance(
-                    repo,
-                    args.state_dir,
-                    args.head,
-                    args.branch,
-                    args.target,
-                    args.action in ("advance-with-hooks", "advance-reviewed"),
-                    args.action == "advance-reviewed",
-                    args.allow_live_mounts,
-                )
-            )
+        return {"repo": str(repo), "target": target}
+    if args.action.startswith("advance"):
+        return advance(
+            repo,
+            args.state_dir,
+            args.head,
+            args.branch,
+            args.target,
+            allow_hooks=args.action in ("advance-with-hooks", "advance-reviewed"),
+            allow_filters=args.action == "advance-reviewed",
+            allow_live_mounts=args.allow_live_mounts,
         )
-        return 0
     if args.action == "status":
-        print(json.dumps(status(repo, args.state_dir)))
-        return 0
+        return status(repo, args.state_dir)
     if args.action == "inspect-reviewed":
-        print(json.dumps(inspect(repo, args.state_dir, allow_filters=True)))
-        return 0
+        return inspect(repo, args.state_dir, allow_filters=True)
 
     path = state_path(repo, args.state_dir)
     with locked(path.with_suffix(".lock")):
         head, branch = checked_head(repo, args.head)
         record = read_record(path, repo)
-        entry = entry_for(record, branch)
         if args.action == "baseline":
             set_baseline(record, repo, head, branch, args.base)
         elif args.action == "begin":
             begin(record, repo, head, branch, args.base)
-        elif args.action in (
-            "action-start",
-            "action-start-dirty",
-            "action-done",
-            "action-resolve",
-        ):
-            if (
-                not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.action_name)
-                or len(args.action_name) > 64
-            ):
-                raise ValueError("invalid action name")
-            if not entry["pending"]:
-                raise ValueError("begin follow-up before recording an action")
-            if args.action in ("action-start", "action-start-dirty"):
-                if (
-                    entry["actions"].get(args.action_name, {}).get("status")
-                    == "started"
-                ):
-                    raise ValueError(
-                        "action was interrupted or is still running; inspect before retrying"
-                    )
-                if args.action == "action-start":
-                    check_filters(repo)
-                    if (
-                        has_submodules(repo)
-                        or ignored_work(repo)
-                        or git(
-                            repo,
-                            "status",
-                            "--porcelain",
-                            "--untracked-files=normal",
-                            "--ignore-submodules=all",
-                        ).stdout
-                    ):
-                        raise ValueError(
-                            "repository contains local or ignored files or submodules; review action inputs before using action-start-dirty"
-                        )
-                entry["actions"][args.action_name] = {"head": head, "status": "started"}
-            elif args.action == "action-done":
-                action = entry["actions"].get(args.action_name)
-                if not action or action != {"head": head, "status": "started"}:
-                    raise ValueError("no matching action in progress for this HEAD")
-                action["status"] = "done"
-            else:
-                action = entry["actions"].get(args.action_name)
-                if not action or action["head"] != args.action_head:
-                    raise ValueError("no matching recorded action")
-                if args.result == "done":
-                    action["status"] = "done"
-                elif args.result == "not-applied":
-                    del entry["actions"][args.action_name]
-                else:
-                    if action["status"] != "done":
-                        raise ValueError(
-                            "resolve the action outcome before reviewing its sufficiency"
-                        )
-                    checked_base(repo, action["head"], head)
-                    action["reviewed_head"] = head
-        else:
+        elif args.action.startswith("action-"):
+            record_action(repo, head, entry_for(record, branch), args)
+        elif args.action == "finish":
+            entry = entry_for(record, branch)
             if not entry["pending"]:
                 raise ValueError("no pending follow-up to finish")
             checked_base(repo, entry["pending"], head)
@@ -1149,8 +1068,47 @@ def main():
                 )
             entry.update(checkpoint=head, verified=True, pending=None, actions={})
         write_record(path, record)
-    print(json.dumps(status(repo, args.state_dir)))
-    return 0
+    return status(repo, args.state_dir)
+
+
+def record_action(repo, head, entry, args):
+    name = args.action_name
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64:
+        raise ValueError("invalid action name")
+    if not entry["pending"]:
+        raise ValueError("begin follow-up before recording an action")
+    actions = entry["actions"]
+    action = actions.get(name)
+    if args.action in ("action-start", "action-start-dirty"):
+        if action and action["status"] == "started":
+            raise ValueError(
+                "action was interrupted or is still running; inspect before retrying"
+            )
+        if args.action == "action-start":
+            check_filters(repo)
+            if has_submodules(repo) or ignored_work(repo) or local_work(repo):
+                raise ValueError(
+                    "repository contains local or ignored files or submodules; review action inputs before using action-start-dirty"
+                )
+        actions[name] = {"head": head, "status": "started"}
+    elif args.action == "action-done":
+        if action != {"head": head, "status": "started"}:
+            raise ValueError("no matching action in progress for this HEAD")
+        action["status"] = "done"
+    else:
+        if not action or action["head"] != args.action_head:
+            raise ValueError("no matching recorded action")
+        if args.result == "done":
+            action["status"] = "done"
+        elif args.result == "not-applied":
+            del actions[name]
+        else:
+            if action["status"] != "done":
+                raise ValueError(
+                    "resolve the action outcome before reviewing its sufficiency"
+                )
+            checked_base(repo, action["head"], head)
+            action["reviewed_head"] = head
 
 
 if __name__ == "__main__":

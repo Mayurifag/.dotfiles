@@ -1,5 +1,5 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 
 script_dir=$(dirname "$0")
 DOTFILES_DIR=${DOTFILES_DIR:-$(
@@ -62,15 +62,17 @@ is_mise_runtime_tool() {
 }
 
 mise_tools_in_file() {
-  perl -ne 'if (/^\s*\[tools\]\s*$/) { $tools=1; next } if (/^\s*\[[A-Za-z0-9_.-]/) { $tools=0 } next unless $tools; next if /^\s*#/ || /\bauto_update\s*=/; print "$1 $2\n" if /^\s*"?([^"=]+?)"?\s*=\s*(?:\{\s*version\s*=\s*)?"([^"]+)"/' "$1"
-}
-
-ruby_protected_gems() {
-  ruby -rrubygems -e 'names = Gem::Specification.select(&:default_gem?).map(&:name); begin; require "bundled_gems"; names += Gem::BUNDLED_GEMS.const_defined?(:SINCE) ? Gem::BUNDLED_GEMS::SINCE.keys : []; names += Gem::BUNDLED_GEMS.const_defined?(:EXACT) ? Gem::BUNDLED_GEMS::EXACT.values : []; names += Gem::BUNDLED_GEMS.const_defined?(:PREFIXED) ? Gem::BUNDLED_GEMS::PREFIXED.keys : []; rescue LoadError; end; names += %w[debug matrix minitest net-ftp net-imap net-pop net-smtp power_assert prime rake rbs readline repl_type_completor rexml rss rubygems-update test-unit typeprof]; puts names.uniq' | tr -d '\r'
-}
-
-ruby_wanted_gems() {
-  ruby -rrubygems -e 'wanted = ARGV; specs = Gem::Specification.to_a; names = wanted.dup; queue = wanted.dup; until queue.empty?; name = queue.shift; spec = specs.select { |s| s.name == name }.max_by(&:version); next unless spec; spec.runtime_dependencies.each { |dep| next if names.include?(dep.name); names << dep.name; queue << dep.name }; end; puts names' "$@" | tr -d '\r'
+  perl -ne '
+    if (/^\s*\[tools\]\s*$/) { $tools=1; next }
+    if (/^\s*\[[A-Za-z0-9_.-]/) { $tools=0 }
+    if (/^\s*\[tools\."([^"]+)"\]\s*$/) { print "$1 pinned\n"; next }
+    next unless $tools;
+    next if /^\s*#/ || /\bauto_update\s*=/;
+    next unless /^\s*"?([^"=]+?)"?\s*=\s*(?:\{\s*version\s*=\s*)?"([^"]+)"/;
+    my ($tool, $version) = ($1, $2);
+    $version = "pinned" if /\bchecksum\s*=/;
+    print "$tool $version\n";
+  ' "$1"
 }
 
 update_rubygems() {
@@ -86,30 +88,41 @@ confirm_update_mise_tools() {
   esac
 }
 
-pin_mise_tools() (
-  tools=$(mktemp)
-  trap 'rm -f "$tools"' EXIT INT TERM
-
-  mise_tools_in_file "$candidate" >"$tools"
-  pin_mise_tool_file "$tools"
-  write_mise_config
-  chezmoi apply "$MISE_TARGET"
-)
-
-pin_mise_tool_file() {
-  tools=$1
+pin_mise_tools() {
   while read -r tool current; do
-    [ "$current" = latest ] && continue
+    [[ "$current" == latest || "$current" == pinned ]] && continue
     latest_tool=$tool
     if [ "$tool" = ruby ]; then
       case "$current" in
-      truffleruby-[0-9]*.*) latest_tool="ruby@$(printf '%s\n' "$current" | awk -F. '{ print $1 }')" ;;
-      truffleruby+graalvm-[0-9]*.*) latest_tool="ruby@$(printf '%s\n' "$current" | awk -F. '{ print $1 }')" ;;
+      truffleruby-[0-9]*.* | truffleruby+graalvm-[0-9]*.*) latest_tool="ruby@${current%%.*}" ;;
       esac
     fi
     version=$(mise latest "$latest_tool")
     MISE_TOOL="$tool" MISE_CURRENT="$current" MISE_VERSION="$version" perl -0pi -e 'BEGIN { $tool=$ENV{MISE_TOOL}; $current=$ENV{MISE_CURRENT}; $version=$ENV{MISE_VERSION}; } s/^(\s*"?\Q$tool\E"?\s*=\s*(?:\{\s*version\s*=\s*)?")\Q$current\E(")/$1$version$2/mg' "$candidate"
   done <"$tools"
+  if ! cmp -s "$MISE_CONFIG" "$backup"; then
+    printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
+    return 1
+  fi
+  if ! cmp -s "$candidate" "$backup"; then
+    cp "$candidate" "$MISE_CONFIG"
+    written=1
+  fi
+  chezmoi apply "$MISE_TARGET"
+}
+
+restore_mise_config() {
+  local status=$?
+  if ((status != 0 && written)); then
+    if cmp -s "$MISE_CONFIG" "$candidate"; then
+      cp "$backup" "$MISE_CONFIG" && chezmoi apply "$MISE_TARGET" ||
+        printf 'error: could not restore %s\n' "$MISE_TARGET" >&2
+    else
+      printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
+    fi
+  fi
+  rm -rf "$sync_tmp"
+  exit "$status"
 }
 
 mise_sync() (
@@ -117,55 +130,33 @@ mise_sync() (
   sync_tmp=$(mktemp -d)
   backup=$sync_tmp/config
   candidate=$sync_tmp/candidate
-  expected=$sync_tmp/expected
+  tools=$sync_tmp/tools
+  written=0
+  trap restore_mise_config EXIT
+  trap 'exit 1' HUP INT TERM
   cp "$MISE_CONFIG" "$backup"
   cp "$backup" "$candidate"
-  cp "$backup" "$expected"
-  write_mise_config() {
-    if ! cmp -s "$MISE_CONFIG" "$backup"; then
-      printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
-      return 1
-    fi
-    cp "$candidate" "$expected"
-    cp "$candidate" "$MISE_CONFIG"
-  }
-  restore_mise_config() {
-    status=$?
-    if [ "$status" -ne 0 ]; then
-      if ! cmp -s "$MISE_CONFIG" "$expected"; then
-        printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
-      elif ! cmp -s "$backup" "$expected"; then
-        cp "$backup" "$MISE_CONFIG"
-        chezmoi apply "$MISE_TARGET" || true
-      fi
-    fi
-    rm -rf "$sync_tmp"
-    exit "$status"
-  }
-  trap restore_mise_config EXIT INT TERM
 
   if [ "$sync_mode" = all ]; then
     if confirm_update_mise_tools; then
+      mise_tools_in_file "$candidate" >"$tools"
       pin_mise_tools
     else
       mise exec -- chezmoi apply "$MISE_TARGET"
     fi
     winget_packages
     mise_install
-    mise exec -- sh "$0" update-rubygems
-    mise exec -- sh "$0" install-language-packages
+    mise exec -- bash "$0" update-rubygems
+    mise exec -- bash "$0" install-language-packages
     mise bootstrap services apply --yes
     prune_mise_installs
   else
-    tools=$sync_tmp/tools
     chezmoi apply "$MISE_TARGET"
     mise_tools_in_file "$MISE_TARGET" | while read -r tool version; do
       [ -n "$version" ] || continue
       is_mise_runtime_tool "$tool" || printf '%s %s\n' "$tool" "$version"
     done >"$tools"
-    pin_mise_tool_file "$tools"
-    write_mise_config
-    chezmoi apply "$MISE_TARGET"
+    pin_mise_tools
     while read -r tool version; do
       [ -n "$version" ] || continue
       [ "$tool" = npm:@opencode/cli ] && continue
@@ -201,16 +192,32 @@ install_language_packages() {
 
 mise_packages() {
   mise_install
-  mise exec -- sh "$0" install-language-packages
+  mise exec -- bash "$0" install-language-packages
   mise bootstrap services apply --yes
 }
 
 node_inventory() {
   npm_cmd=$(command -v npm)
-  awk 'NF && $1 !~ /^#/ { spec=$1; pkg=spec; if (pkg ~ /^@/) { n=split(pkg,a,"@"); if (n > 2) sub(/@[^@]*$/, "", pkg) } else sub(/@[^@]*$/, "", pkg); print pkg " " spec }' "$DOTFILES_DIR/install/npmfile" | sort -u >"$tmp/want-specs"
-  awk '{ print $1 }' "$tmp/want-specs" | sort -u >"$tmp/want"
-  "$npm_cmd" list -g --depth=0 --json 2>/dev/null | node -e 'let s=""; process.stdin.on("data", d => s += d); process.stdin.on("end", () => { const j = s ? JSON.parse(s) : {}; Object.entries(j.dependencies || {}).forEach(([p, d]) => console.log(p + " " + d.version)); });' | sort -u >"$tmp/installed"
-  awk '{ print $1 }' "$tmp/installed" >"$tmp/have"
+  wanted_packages "$DOTFILES_DIR/install/npmfile" >"$tmp/requested"
+  "$npm_cmd" list -g --depth=0 --json | node -e '
+    const fs = require("node:fs");
+    const dir = process.argv[1];
+    const installed = JSON.parse(fs.readFileSync(0, "utf8")).dependencies ?? {};
+    const remove = new Set(Object.keys(installed));
+    const install = new Set();
+    for (const spec of fs.readFileSync(dir + "/requested", "utf8").split(/\r?\n/)) {
+      if (!spec) continue;
+      const separator = spec.lastIndexOf("@");
+      const name = separator > 0 ? spec.slice(0, separator) : spec;
+      const version = separator > 0 ? spec.slice(separator + 1) : "";
+      const pinned = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.test(version);
+      remove.delete(name);
+      if (!Object.hasOwn(installed, name) || (pinned && installed[name].version !== version))
+        install.add(spec);
+    }
+    for (const [file, entries] of Object.entries({ remove, install }))
+      fs.writeFileSync(dir + "/" + file, Array.from(entries, value => value + "\n").join(""));
+  ' "$tmp"
 }
 
 rust_inventory() {
@@ -220,26 +227,53 @@ rust_inventory() {
 }
 
 ruby_inventory() {
-  wanted_packages "$DOTFILES_DIR/install/Rubyfile" | while IFS= read -r gem; do
-    ruby_wanted_gems "$gem"
-  done | sort -u >"$tmp/want"
-  ruby_protected_gems | sort -u >"$tmp/protected"
-  gem list | tr -d '\r' | awk '/\(/ { print $1 }' | sort -u >"$tmp/have"
-  comm -23 "$tmp/have" "$tmp/want" | comm -23 - "$tmp/protected" | sort -r >"$tmp/remove"
-  # Keep dependency closure for pruning, but only install explicitly requested gems.
-  wanted_packages "$DOTFILES_DIR/install/Rubyfile" | sort -u >"$tmp/requested"
+  wanted_packages "$DOTFILES_DIR/install/Rubyfile" >"$tmp/requested"
+  ruby -rrubygems - "$tmp" <<'RUBY'
+dir = ARGV.fetch(0)
+requested = File.readlines(File.join(dir, "requested"), chomp: true).uniq.sort
+specs = Gem::Specification.to_a
+installed = specs.group_by(&:name)
+protected = specs.select(&:default_gem?).map(&:name)
+begin
+  require "bundled_gems"
+  bundled = Gem::BUNDLED_GEMS
+  protected.concat(bundled::SINCE.keys) if bundled.const_defined?(:SINCE)
+  protected.concat(bundled::EXACT.values) if bundled.const_defined?(:EXACT)
+  protected.concat(bundled::PREFIXED.keys) if bundled.const_defined?(:PREFIXED)
+rescue LoadError
+end
+protected.concat(%w[debug matrix minitest net-ftp net-imap net-pop net-smtp power_assert
+                    prime rake rbs readline repl_type_completor rexml rss rubygems-update test-unit typeprof])
+
+wanted = requested | protected
+wanted.each do |name|
+  spec = installed[name]&.max_by(&:version)
+  next unless spec
+  spec.runtime_dependencies.each { |dep| wanted << dep.name unless wanted.include?(dep.name) }
+end
+File.open(File.join(dir, "remove"), "wb") { |f| f.puts(installed.keys - wanted) }
+File.open(File.join(dir, "install"), "wb") { |f| f.puts(requested - installed.keys) }
+RUBY
 }
 
 go_inventory() {
   command -v go >/dev/null
-  awk 'NF && $1 !~ /^#/ { n=split($1,a,"/"); if (a[n] ~ /^v[0-9]+$/ && n > 1) print a[n-1]; else print a[n] }' "$DOTFILES_DIR/install/Gofile" | sort -u >"$tmp/want"
+  wanted_packages "$DOTFILES_DIR/install/Gofile" | awk -F/ '{
+    name = NF > 1 && $NF ~ /^v[0-9]+$/ ? $(NF-1) : $NF
+    print name, $0
+  }' >"$tmp/requested"
+  cut -d' ' -f1 "$tmp/requested" | sort -u >"$tmp/want"
   bin=$(go env GOBIN)
   [ -n "$bin" ] || bin="$(go env GOPATH)/bin"
+  go_suffix=
+  if is_windows; then
+    go_suffix=.exe
+  fi
   if [ -d "$bin" ]; then
-    if is_windows; then
+    if [ "$go_suffix" = .exe ]; then
       find "$bin" -maxdepth 1 -type f -name '*.exe' -exec basename {} .exe \; | awk '$0 != "go" && $0 != "gofmt"' | sort -u >"$tmp/have"
     else
-      find "$bin" -maxdepth 1 -type f -perm -111 -exec basename {} \; | awk '$0 != "go" && $0 != "gofmt"' | sort -u >"$tmp/have"
+      find "$bin" -maxdepth 1 -type f -perm -100 -exec basename {} \; | awk '$0 != "go" && $0 != "gofmt"' | sort -u >"$tmp/have"
     fi
   else
     : >"$tmp/have"
@@ -256,6 +290,27 @@ uv_package_names() {
   awk 'NF && $1 !~ /^#/ { pkg=$1; sub(/\[.*/, "", pkg); sub(/[<>=!~@].*/, "", pkg); gsub(/[-_.]+/, "-", pkg); print tolower(pkg) }'
 }
 
+vicinae_package() (
+  mise exec -- node --version
+  build_dir="${XDG_CACHE_HOME:-$HOME/.cache}/vicinae-mise"
+  mkdir -p "$build_dir"
+  cp "$DOTFILES_DIR/install/vicinae/PKGBUILD" "$build_dir/PKGBUILD"
+  cd "$build_dir"
+  makepkg --syncdeps --install --needed --noconfirm
+)
+
+arch_packages() {
+  require_command yay
+  local packages=()
+  while read -r pkg _ || [ -n "$pkg" ]; do
+    [[ -z "$pkg" || "$pkg" == \#* ]] || packages+=("$pkg")
+  done <"$DOTFILES_DIR/install/Archfile"
+  vicinae_package
+  if ((${#packages[@]})); then
+    yay -S --needed --noconfirm "${packages[@]}"
+  fi
+}
+
 winget_packages() {
   is_windows || return 0
   require_command winget
@@ -265,13 +320,9 @@ winget_packages() {
 }
 
 node_install() {
-  while read -r pkg spec; do
-    if printf '%s\n' "${spec#"$pkg"@}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
-      grep -qxF "$pkg ${spec#"$pkg"@}" "$tmp/installed" || "$npm_cmd" install -g "$spec"
-    else
-      grep -qxF "$pkg" "$tmp/have" || "$npm_cmd" install -g "$spec"
-    fi
-  done <"$tmp/want-specs"
+  while IFS= read -r spec; do
+    "$npm_cmd" install -g "$spec"
+  done <"$tmp/install"
 }
 
 rust_install() {
@@ -281,16 +332,15 @@ rust_install() {
 }
 
 ruby_install() {
-  comm -23 "$tmp/requested" "$tmp/have" | comm -23 - "$tmp/protected" | while IFS= read -r gem; do
-    [ -n "$gem" ] && gem install "$gem"
-  done
+  while IFS= read -r gem; do
+    gem install "$gem"
+  done <"$tmp/install"
 }
 
 go_install() {
-  wanted_packages "$DOTFILES_DIR/install/Gofile" | while IFS= read -r pkg; do
-    name=$(printf '%s\n' "$pkg" | awk '{ n=split($1,a,"/"); if (a[n] ~ /^v[0-9]+$/ && n > 1) print a[n-1]; else print a[n] }')
-    [ -x "$bin/$name" ] || [ -x "$bin/$name.exe" ] || go install "$pkg@latest"
-  done
+  while read -r name pkg; do
+    [ -x "$bin/$name$go_suffix" ] || go install "$pkg@latest"
+  done <"$tmp/requested"
 }
 
 uv_install() {
@@ -299,22 +349,35 @@ uv_install() {
   done
 }
 
-node_remove() { "$npm_cmd" uninstall -g "$1"; }
-rust_remove() { cargo uninstall "$1"; }
-ruby_remove() { gem uninstall -a -x "$1" 2>/dev/null || true; }
-go_remove() { rm -f "$bin/$1" "$bin/$1.exe"; }
-uv_remove() { uv tool uninstall "$1"; }
+node_remove() { "$npm_cmd" uninstall -g "$@"; }
+rust_remove() { cargo uninstall "$@"; }
+ruby_remove() { gem uninstall -a -x --abort-on-dependent "$@"; }
+go_remove() {
+  for pkg; do
+    target="$bin/$pkg$go_suffix"
+    build=$(go version "$target" 2>/dev/null) || continue
+    if [ -n "$build" ]; then
+      rm -f "$target"
+    fi
+  done
+}
+uv_remove() { uv tool uninstall "$@"; }
 
 reconcile_packages() (
   manager=$1
   mode=${2:-install}
   tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT INT TERM
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
   "${manager}_inventory"
   [ -f "$tmp/remove" ] || comm -23 "$tmp/have" "$tmp/want" >"$tmp/remove"
+  removals=()
   while IFS= read -r pkg; do
-    [ -n "$pkg" ] && "${manager}_remove" "$pkg"
+    [ -n "$pkg" ] && removals+=("$pkg")
   done <"$tmp/remove"
+  if ((${#removals[@]})); then
+    "${manager}_remove" "${removals[@]}"
+  fi
   if [ "$mode" = install ]; then
     "${manager}_install"
     mise reshim
@@ -327,6 +390,8 @@ mise-sync-only-software) mise_sync software ;;
 clean-mise-installs) prune_mise_installs ;;
 mise-packages) mise_packages ;;
 mise-install) mise_install ;;
+arch-packages) arch_packages ;;
+vicinae-package) vicinae_package ;;
 winget-packages) winget_packages ;;
 install-language-packages) install_language_packages ;;
 update-rubygems) update_rubygems ;;

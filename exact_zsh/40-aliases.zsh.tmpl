@@ -30,9 +30,11 @@ function bundleantidote {
   {{ template "antidote-bundle.zsh" . }}
 }
 brewfile() {
-  local f; f=$(chezmoi source-path)/install/Brewfile
-  brew bundle dump --file="$f" --force --tap --brews --casks --no-describe
-  awk 'NF{print $1}' "$f" | awk '!x[$0]++' | while IFS= read -r t; do grep "^$t " "$f" | sort; done > "$f.tmp" && mv "$f.tmp" "$f"
+  local src dump
+  src=$(chezmoi source-path) || return
+  dump=$(brew bundle dump --file=- --tap --brews --casks --no-describe) || return
+  local -a entries=("${(@f)dump}")
+  print -rl -- ${(oM)entries:#tap *} ${(oM)entries:#brew *} ${(oM)entries:#cask *} > "$src/install/Brewfile"
 }
 alias updatedesktopdb='update-desktop-database ~/.local/share/applications/'
 

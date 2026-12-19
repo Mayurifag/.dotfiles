@@ -46,14 +46,20 @@
 				<key>ActionParameters</key>
 				<dict>
 					<key>COMMAND_STRING</key>
-					<string>for app in "$@"; do
+					<string>status=0
+for app in "$@"; do
 	case "$app" in
 		*.app)
-			[ -d "$app" ] || continue
-		xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+			if [ ! -d "$app" ]; then
+				printf 'Not an application directory: %s\n' "$app" >&amp;2
+				status=1
+				continue
+			fi
+			/usr/bin/xattr -drs com.apple.quarantine "$app" || status=1
 			;;
 	esac
-done</string>
+done
+exit "$status"</string>
 					<key>CheckedForUserDefaultShell</key>
 					<true/>
 					<key>inputMethod</key>

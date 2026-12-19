@@ -17,14 +17,6 @@ trim_trailing_whitespace = false
 # Use tabs for indentation (Makefiles require tabs)
 indent_style = tab
 
-[dot_config/private_karabiner/private_karabiner.json]
-indent_size = 4
-insert_final_newline = false
-indent_style = space
-
-[dot_config/exact_mpv/scripts/dark-box.lua]
-insert_final_newline = false
-
 # Orbstack overrides config with its own version so lets comply with it, I love its developer
 [private_dot_docker/private_config.json.tmpl]
 insert_final_newline = false

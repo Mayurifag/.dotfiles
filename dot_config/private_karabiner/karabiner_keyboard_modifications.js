@@ -47,12 +47,23 @@ var UNLESS_REMOTE_APPLICATIONS = [
   },
 ];
 
-var UNLESS_REMOTE_OR_ITERM_APPLICATIONS = UNLESS_REMOTE_APPLICATIONS.concat([
+var CTRL_SHORTCUTS = UNLESS_REMOTE_APPLICATIONS.concat([
+  dotaFrontmost("frontmost_application_unless"),
+]);
+
+var CTRL_SHORTCUTS_EXCEPT_ITERM = CTRL_SHORTCUTS.concat([
   {
     type: "frontmost_application_unless",
     bundle_identifiers: ITERM_APPLICATIONS,
   },
 ]);
+
+var ONLY_ITERM = [
+  {
+    type: "frontmost_application_if",
+    bundle_identifiers: ITERM_APPLICATIONS,
+  },
+];
 
 var ONLY_CHROMIUM_BROWSER_APPLICATIONS = [
   {
@@ -68,11 +79,32 @@ var ONLY_GITCOMET = [
   },
 ];
 
-var ONLY_DOTA = [
-  {
-    type: "frontmost_application_if",
+function dotaFrontmost(type) {
+  return {
+    type: type,
     bundle_identifiers: ["^com\\.valvesoftware\\.dota2$"],
     file_paths: ["/dota2\\.exe$"],
+  };
+}
+
+var ONLY_DOTA = [dotaFrontmost("frontmost_application_if")];
+
+var ENGLISH_LAYOUT = {
+  input_source_id: "^org\\.unknown\\.keylayout\\.English–IlyaBirmanTypography$",
+};
+var RUSSIAN_LAYOUT = {
+  input_source_id: "^org\\.unknown\\.keylayout\\.Russian–IlyaBirmanTypography$",
+};
+var SWITCH_LAYOUT = [
+  {
+    select_input_source: RUSSIAN_LAYOUT,
+    conditions: [{ type: "input_source_if", input_sources: [ENGLISH_LAYOUT] }],
+  },
+  {
+    select_input_source: ENGLISH_LAYOUT,
+    conditions: [
+      { type: "input_source_unless", input_sources: [ENGLISH_LAYOUT] },
+    ],
   },
 ];
 
@@ -138,11 +170,26 @@ function rule(spec) {
   if (spec.conditions) {
     manipulator.conditions = spec.conditions;
   }
-  if (spec.toIfHeldDown) {
-    manipulator.to_if_held_down = [spec.toIfHeldDown];
-  }
-
   return manipulator;
+}
+
+function ctrlShortcuts(keys, modifiers, conditions) {
+  var shifted = modifiers.indexOf("shift") !== -1;
+  var prefix =
+    conditions === ONLY_CHROMIUM_BROWSER_APPLICATIONS
+      ? "Chromium browsers: "
+      : "";
+  return keys.split("").map(function (key) {
+    var shortcut = (shifted ? "Shift+" : "") + key.toUpperCase();
+    return rule({
+      description: prefix + "Ctrl+" + shortcut + " -> Command+" + shortcut,
+      from: trigger(key, { modifiers: modifiers, optional: ANY }),
+      to: press(key, {
+        modifiers: shifted ? LEFT_COMMAND_SHIFT : LEFT_COMMAND,
+      }),
+      conditions: conditions,
+    });
+  });
 }
 
 var RULES = [
@@ -164,10 +211,51 @@ var RULES = [
     to: press("left_command"),
     conditions: BUILT_IN_KEYBOARD_IN_DOTA,
   }),
-  rule({
-    description: "Dota 2 built-in keyboard: left Command -> left Option",
+  {
+    type: "basic",
+    description:
+      "Dota 2 built-in keyboard: left Command -> left Option except with Tab or backtick",
     from: trigger("left_command", { optional: ANY }),
-    to: press("left_option"),
+    to: [press("left_option")],
+    to_if_other_key_pressed: [
+      {
+        other_keys: [
+          trigger("tab", { optional: ANY }),
+          trigger("grave_accent_and_tilde", { optional: ANY }),
+        ],
+        to: [press("left_command")],
+      },
+    ],
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
+  },
+  {
+    type: "basic",
+    description:
+      "Dota 2 built-in keyboard: left Command+Space -> open Vicinae in English",
+    from: trigger("spacebar", { modifiers: ["left_option"] }),
+    to: [{ select_input_source: ENGLISH_LAYOUT }],
+    to_after_key_up: [shell("/opt/homebrew/bin/vicinae open")],
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
+  },
+  rule({
+    description:
+      "Dota 2 built-in keyboard: left Command+Shift+1 -> CleanShot area",
+    from: trigger("1", { modifiers: ["left_option", "shift"] }),
+    to: press("1", { modifiers: LEFT_COMMAND_SHIFT, repeat: false }),
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
+  }),
+  rule({
+    description:
+      "Dota 2 built-in keyboard: left Command+Shift+2 -> CleanShot fullscreen",
+    from: trigger("2", { modifiers: ["left_option", "shift"] }),
+    to: press("2", { modifiers: LEFT_COMMAND_SHIFT, repeat: false }),
+    conditions: BUILT_IN_KEYBOARD_IN_DOTA,
+  }),
+  rule({
+    description:
+      "Dota 2 built-in keyboard: left Command+Shift+3 -> CleanShot all-in-one",
+    from: trigger("3", { modifiers: ["left_option", "shift"] }),
+    to: press("3", { modifiers: LEFT_COMMAND_SHIFT, repeat: false }),
     conditions: BUILT_IN_KEYBOARD_IN_DOTA,
   }),
   rule({
@@ -186,18 +274,28 @@ var RULES = [
     to: shell("open -a 'Finder.app'"),
     conditions: UNLESS_REMOTE_APPLICATIONS,
   }),
+  rule({
+    description: "Right Command+Space -> Handy dictation",
+    from: trigger("spacebar", { modifiers: ["right_command"] }),
+    to: press("spacebar", {
+      modifiers: ["left_control", "left_option"],
+      repeat: false,
+    }),
+  }),
+  rule({
+    description: "External keyboard: right Alt+Space -> Handy dictation",
+    from: trigger("spacebar", { modifiers: ["right_option"] }),
+    to: press("spacebar", {
+      modifiers: ["left_control", "left_option"],
+      repeat: false,
+    }),
+    conditions: EXTERNAL_KEYBOARD,
+  }),
   {
     type: "basic",
     description: "Option+Space: select English, then toggle Vicinae",
     from: trigger("spacebar", { modifiers: OPTION }),
-    to: [
-      {
-        select_input_source: {
-          input_source_id:
-            "^org\\.unknown\\.keylayout\\.English–IlyaBirmanTypography$",
-        },
-      },
-    ],
+    to: [{ select_input_source: ENGLISH_LAYOUT }],
     to_after_key_up: [press("spacebar", { modifiers: OPTION, repeat: false })],
   },
   rule({
@@ -216,79 +314,22 @@ var RULES = [
     description: "iTerm2: Ctrl+Shift+C -> Command+C",
     from: trigger("c", { modifiers: CTRL_SHIFT, optional: ANY }),
     to: press("c", { modifiers: LEFT_COMMAND }),
-    conditions: [
-      {
-        type: "frontmost_application_if",
-        bundle_identifiers: ITERM_APPLICATIONS,
-      },
-    ],
+    conditions: ONLY_ITERM,
   }),
   rule({
-    description: "Ctrl+Shift+C -> Command+Shift+C",
-    from: trigger("c", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("c", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
+    description: "iTerm2: Disable Command+R (Reset)",
+    from: trigger("r", { modifiers: COMMAND }),
+    conditions: ONLY_ITERM,
   }),
+  ctrlShortcuts("c", CTRL_SHIFT, CTRL_SHORTCUTS),
   rule({
     description: "Ctrl+Shift+V -> Command+V",
     from: trigger("v", { modifiers: CTRL_SHIFT, optional: ANY }),
     to: press("v", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
+    conditions: CTRL_SHORTCUTS,
   }),
-  rule({
-    description: "Ctrl+Shift+F -> Command+Shift+F",
-    from: trigger("f", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("f", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+X -> Command+Shift+X",
-    from: trigger("x", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("x", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+Z -> Command+Shift+Z",
-    from: trigger("z", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("z", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+A -> Command+Shift+A",
-    from: trigger("a", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("a", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+W -> Command+Shift+W",
-    from: trigger("w", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("w", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+T -> Command+Shift+T",
-    from: trigger("t", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("t", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+Shift+R -> Command+Shift+R",
-    from: trigger("r", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("r", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+Shift+B -> Command+Shift+B",
-    from: trigger("b", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("b", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+Shift+N -> Command+Shift+N",
-    from: trigger("n", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("n", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
+  ctrlShortcuts("fxzawt", CTRL_SHIFT, CTRL_SHORTCUTS),
+  ctrlShortcuts("rbn", CTRL_SHIFT, ONLY_CHROMIUM_BROWSER_APPLICATIONS),
   rule({
     description: "Chromium browsers: Ctrl+Shift+I -> Command+Option+I",
     from: trigger("i", { modifiers: CTRL_SHIFT, optional: ANY }),
@@ -310,156 +351,21 @@ var RULES = [
     to: press("delete_or_backspace", { modifiers: LEFT_COMMAND_SHIFT }),
     conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
   }),
-  rule({
-    description: "Ctrl+Shift+1 -> Command+Shift+1",
-    from: trigger("1", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("1", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+2 -> Command+Shift+2",
-    from: trigger("2", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("2", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+3 -> Command+Shift+3",
-    from: trigger("3", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("3", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+4 -> Command+Shift+4",
-    from: trigger("4", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("4", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+5 -> Command+Shift+5",
-    from: trigger("5", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("5", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+6 -> Command+Shift+6",
-    from: trigger("6", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("6", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+7 -> Command+Shift+7",
-    from: trigger("7", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("7", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+8 -> Command+Shift+8",
-    from: trigger("8", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("8", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Shift+9 -> Command+Shift+9",
-    from: trigger("9", { modifiers: CTRL_SHIFT, optional: ANY }),
-    to: press("9", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+F -> Command+F",
-    from: trigger("f", { modifiers: CTRL, optional: ANY }),
-    to: press("f", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+C -> Command+C",
-    from: trigger("c", { modifiers: CTRL, optional: ANY }),
-    to: press("c", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_OR_ITERM_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+V -> Command+V",
-    from: trigger("v", { modifiers: CTRL, optional: ANY }),
-    to: press("v", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+X -> Command+X",
-    from: trigger("x", { modifiers: CTRL, optional: ANY }),
-    to: press("x", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_OR_ITERM_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+Z -> Command+Z",
-    from: trigger("z", { modifiers: CTRL, optional: ANY }),
-    to: press("z", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
+  ctrlShortcuts("123456789", CTRL_SHIFT, CTRL_SHORTCUTS),
+  ctrlShortcuts("f", CTRL, CTRL_SHORTCUTS),
+  ctrlShortcuts("c", CTRL, CTRL_SHORTCUTS_EXCEPT_ITERM),
+  ctrlShortcuts("v", CTRL, CTRL_SHORTCUTS),
+  ctrlShortcuts("x", CTRL, CTRL_SHORTCUTS_EXCEPT_ITERM),
+  ctrlShortcuts("z", CTRL, CTRL_SHORTCUTS),
   rule({
     description: "Ctrl+Y -> Command+Shift+Z",
     from: trigger("y", { modifiers: CTRL, optional: ANY }),
     to: press("z", { modifiers: LEFT_COMMAND_SHIFT }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
+    conditions: CTRL_SHORTCUTS,
   }),
-  rule({
-    description: "Ctrl+A -> Command+A",
-    from: trigger("a", { modifiers: CTRL, optional: ANY }),
-    to: press("a", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_OR_ITERM_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+W -> Command+W",
-    from: trigger("w", { modifiers: CTRL, optional: ANY }),
-    to: press("w", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+T -> Command+T",
-    from: trigger("t", { modifiers: CTRL, optional: ANY }),
-    to: press("t", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+R -> Command+R",
-    from: trigger("r", { modifiers: CTRL, optional: ANY }),
-    to: press("r", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+L -> Command+L",
-    from: trigger("l", { modifiers: CTRL, optional: ANY }),
-    to: press("l", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+D -> Command+D",
-    from: trigger("d", { modifiers: CTRL, optional: ANY }),
-    to: press("d", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+N -> Command+N",
-    from: trigger("n", { modifiers: CTRL, optional: ANY }),
-    to: press("n", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+O -> Command+O",
-    from: trigger("o", { modifiers: CTRL, optional: ANY }),
-    to: press("o", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+P -> Command+P",
-    from: trigger("p", { modifiers: CTRL, optional: ANY }),
-    to: press("p", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
-  rule({
-    description: "Chromium browsers: Ctrl+S -> Command+S",
-    from: trigger("s", { modifiers: CTRL, optional: ANY }),
-    to: press("s", { modifiers: LEFT_COMMAND }),
-    conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
-  }),
+  ctrlShortcuts("a", CTRL, CTRL_SHORTCUTS_EXCEPT_ITERM),
+  ctrlShortcuts("wt", CTRL, CTRL_SHORTCUTS),
+  ctrlShortcuts("rldnops", CTRL, ONLY_CHROMIUM_BROWSER_APPLICATIONS),
   rule({
     description: "Chromium browsers: Ctrl+H -> Command+Y",
     from: trigger("h", { modifiers: CTRL, optional: ANY }),
@@ -472,75 +378,20 @@ var RULES = [
     to: press("u", { modifiers: LEFT_COMMAND_OPTION }),
     conditions: ONLY_CHROMIUM_BROWSER_APPLICATIONS,
   }),
-  rule({
-    description: "Ctrl+1 -> Command+1",
-    from: trigger("1", { modifiers: CTRL, optional: ANY }),
-    to: press("1", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+2 -> Command+2",
-    from: trigger("2", { modifiers: CTRL, optional: ANY }),
-    to: press("2", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+3 -> Command+3",
-    from: trigger("3", { modifiers: CTRL, optional: ANY }),
-    to: press("3", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+4 -> Command+4",
-    from: trigger("4", { modifiers: CTRL, optional: ANY }),
-    to: press("4", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+5 -> Command+5",
-    from: trigger("5", { modifiers: CTRL, optional: ANY }),
-    to: press("5", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+6 -> Command+6",
-    from: trigger("6", { modifiers: CTRL, optional: ANY }),
-    to: press("6", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+7 -> Command+7",
-    from: trigger("7", { modifiers: CTRL, optional: ANY }),
-    to: press("7", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+8 -> Command+8",
-    from: trigger("8", { modifiers: CTRL, optional: ANY }),
-    to: press("8", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Ctrl+9 -> Command+9",
-    from: trigger("9", { modifiers: CTRL, optional: ANY }),
-    to: press("9", { modifiers: LEFT_COMMAND }),
-    conditions: UNLESS_REMOTE_APPLICATIONS,
-  }),
-  rule({
-    description: "Dota 2: Caps Lock -> Backspace",
+  ctrlShortcuts("123456789", CTRL, CTRL_SHORTCUTS),
+  {
+    type: "basic",
+    description: "Dota 2: Caps Lock -> Page Down and switch language",
     from: trigger("caps_lock", { optional: ANY }),
-    to: press("delete_or_backspace", { repeat: false }),
+    to: [press("page_down", { repeat: false })].concat(SWITCH_LAYOUT),
     conditions: ONLY_DOTA,
-  }),
-  rule({
-    description: "CapsLock -> Command+Space",
+  },
+  {
+    type: "basic",
+    description: "Caps Lock -> switch language",
     from: trigger("caps_lock"),
-    to: press("spacebar", { modifiers: LEFT_COMMAND, repeat: false }),
-    toIfHeldDown: press("spacebar", {
-      modifiers: LEFT_COMMAND,
-      repeat: true,
-    }),
-  }),
+    to: SWITCH_LAYOUT,
+  },
   rule({
     description: "Disable Command+Q",
     from: trigger("q", { modifiers: COMMAND }),
@@ -561,5 +412,5 @@ var RULES = [
 
 ({
   description: "Keyboard modifications",
-  manipulators: RULES,
+  manipulators: [].concat.apply([], RULES),
 });

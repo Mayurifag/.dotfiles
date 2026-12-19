@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.debloat</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/sh</string>
+        <string>-euc</string>
+        <string><![CDATA[
+while IFS= read -r entry; do
+    case "$entry" in
+        system|gui/*) domain=$entry ;;
+        com.apple.*) /bin/launchctl disable "$domain/$entry" ;;
+        ''|'#'*) ;;
+        *) exit 1 ;;
+    esac
+done < /etc/local.debloat.txt
+        ]]></string>
+    </array>
+</dict>
+</plist>

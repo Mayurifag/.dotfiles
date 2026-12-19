@@ -1,0 +1,4 @@
+[".config/espanso/match/autocorrect_words.yml"]
+type = "file"
+url = "https://github.com/Mayurifag/espanso-autocorrect/releases/download/v0.1.0/autocorrect_words.yml"
+checksum.sha256 = "f23d3cce1655639380fb91eaf56e9f7d5c58de471885840e33f98b085334fba0"

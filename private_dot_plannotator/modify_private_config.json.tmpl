@@ -1,0 +1,31 @@
+chezmoi:modify-template
+{{ "{{" }}- .chezmoi.stdin | trim | default "{}" | mustFromJson | jq `
+{
+  "displayName": "Mayurifag",
+  "updateCheck": false,
+  "urlHost": "plannotator.localhost",
+  "agentSwitch": "disabled",
+  "theme": {
+    "mode": "dark",
+    "light": "plannotator",
+    "dark": "dracula"
+  },
+  "favicon": "yellow",
+  "diffOptions": {
+    "diffStyle": "unified",
+    "overflow": "wrap",
+    "diffIndicators": "classic",
+    "hideWhitespace": true,
+    "fontFamily": "JetBrains Mono",
+    "fontSize": "13px"
+  }
+} * (. // {}) |
+.inboxTool.opencode = true |
+.inboxReminder.opencode = false |
+.inboxReviewOnly = true |
+.inboxCodeReview = true |
+.inboxBoard = false |
+.inboxScheduledThreads = false |
+.experimental.coordinator = false |
+.experimental.swarm = false
+` | first | toPrettyJson }}
