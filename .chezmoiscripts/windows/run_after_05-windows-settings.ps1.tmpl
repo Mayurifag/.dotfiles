@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 Write-Host '[chezmoi] running windows/settings'
 
 [Environment]::SetEnvironmentVariable('GH_TELEMETRY', 'false', 'User')
+[Environment]::SetEnvironmentVariable('NO_ANON_PING', '1', 'User')
 
 $attachmentManager = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'
 if (-not (Test-Path -LiteralPath $attachmentManager)) {

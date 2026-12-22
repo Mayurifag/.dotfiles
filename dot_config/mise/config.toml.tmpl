@@ -1,14 +1,23 @@
 {{- /* chezmoi:template:left-delimiter=[% right-delimiter=%] */ -}}
+[% $pin := joinPath .chezmoi.homeDir ".config/mise/config.local.toml" -%]
+[% if stat $pin -%]
+[% $local := include $pin | fromToml -%]
+[% if not (hasKey (get $local "tools" | default dict) "npm:@opencode/cli") -%]
+[% fail "Existing mise config.local.toml has no OpenCode pin. Preserve its settings and pin the active npm:@opencode/cli version there before applying." -%]
+[% end -%]
+[% end -%]
 [settings]
 auto_install = true
 not_found_auto_install = true
 use_versions_host_track = false
 trusted_config_paths = ["/"]
 hook_env.cache_ttl = "0s"
-prune.exclude = ["node", "python", "rust"]
+prune.exclude = ["node", "python", "rust", "npm:@opencode/cli"]
 ruby.ruby_build_opts = "--disable-install-doc"
 
 [% if eq .chezmoi.os "windows" -%]
+rust.default_host = "x86_64-pc-windows-gnu"
+
 [tool_alias]
 eza = "cargo:eza"
 
@@ -28,7 +37,7 @@ bun = "1.4.5"
 chezmoi = "2.75.0"
 fzf = { version = "0", auto_update = "24h" }
 lazygit = { version = "0", auto_update = "24h" }
-"npm:@opencode/cli" = { version = "latest", allow_builds = ["@opencode/cli"] }
+"npm:@opencode/cli" = { version = "2.6.6", allow_builds = ["@opencode/cli"] }
 "npm:@prantlf/jsonlint" = "17.0.1"
 "npm:actions-up" = "2.1.0"
 "npm:ctx7" = "0.13.3"
@@ -89,12 +98,5 @@ asset_pattern = 'plannotator-{{ os(macos="darwin") }}-{{ arch() }}.tar.xz'
 rename_exe = "plannotator"
 [% end -%]
 
-[% if eq .chezmoi.os "windows" -%]
-[tools."github:Kjerne/KJ-BatteryHub"]
-version = "1.3.1"
-asset_pattern = "KJ-BatteryHub-*-portable.zip"
-checksum = "sha256:8e0336ef123c4c742e430222a5175dc512fca0d05d094e38ffaf03f0355fe29f"
-
-[% end -%]
 [bootstrap.services.mise-tool-update]
 builtin = "tool-update"

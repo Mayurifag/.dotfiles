@@ -1,0 +1,20 @@
+$ErrorActionPreference = 'Stop'
+
+# Script: {{ include "windows/ahkv2.ahk" | sha256sum }}
+$ahkScript = {{ template "windows-checkout-path" (dict "chezmoi" .chezmoi "path" "windows/ahkv2.ahk") }}
+$ahkExe = Join-Path $env:ProgramFiles "AutoHotkey\v2\AutoHotkey.exe"
+foreach ($path in @($ahkScript, $ahkExe)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "[ahk] Required file not found: $path"
+    }
+}
+
+# Run in the user's desktop session so the replacement keeps its keyboard hooks.
+if (-not [Environment]::UserInteractive -or (Get-Process -Id $PID).SessionId -eq 0) {
+    throw '[ahk] Apply from the logged-in desktop session.'
+}
+$ahkProcess = Start-Process -FilePath $ahkExe -ArgumentList "/restart `"$ahkScript`"" -PassThru
+if ($ahkProcess.WaitForExit(1000)) {
+    throw "[ahk] Restart failed (exit code $($ahkProcess.ExitCode)): $ahkScript"
+}
+Write-Host "[ahk] Running (PID $($ahkProcess.Id)): $ahkScript"

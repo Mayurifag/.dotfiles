@@ -1,19 +1,25 @@
+{{- if lookPath "netbird" -}}
 #!/usr/bin/env sh
 set -eu
 listen_address=$(netbird status --ipv4)
 if [ -z "$listen_address" ]; then
-  printf '%s\n' 'Cannot determine the local NetBird address.' >&2
+  printf '%s\n' 'Connect NetBird with netbird up, then retry chezmoi apply.' >&2
   exit 1
 fi
 
 # Service: {{ include "dot_local/share/systemd/user/opencode.service" | sha256sum }}
-# OpenCode: {{ regexFind `(?m)^"npm:@opencode/cli"[^\r\n]*` (include "dot_config/mise/config.toml.tmpl") | sha256sum }}
 opencode="$HOME/.local/share/mise/shims/opencode"
 if [ ! -x "$opencode" ]; then
   mise install npm:@opencode/cli
 fi
+if systemctl --user is-active --quiet opencode.service &&
+  [ "$(systemctl --user show opencode.service --property=NeedDaemonReload --value)" = no ] &&
+  [ "$("$opencode" service get hostname)" = "$listen_address" ] &&
+  [ "$("$opencode" service get port)" = "49374" ]; then
+  systemctl --user is-enabled --quiet opencode.service || systemctl --user enable opencode.service
+  exit 0
+fi
 {{ template "opencode_idle_guard_posix" . }}
-mise install npm:@opencode/cli
 # Transfer any automatically started daemon to systemd supervision.
 systemctl --user daemon-reload
 systemctl --user stop opencode.service
@@ -25,3 +31,4 @@ if [ "$("$opencode" service get port)" != "49374" ]; then
   "$opencode" service set port 49374
 fi
 systemctl --user enable --now opencode.service
+{{ end -}}

@@ -28,11 +28,6 @@ function {{ $aliasName }} { {{ dig "ps_cmd" $data.cmd $data }} @args }
 {{- end }}
 {{- end }}
 
-function gp {
-    $branch = git symbolic-ref --short HEAD
-    if ($LASTEXITCODE -ne 0) { return }
-    if (git config "branch.$branch.merge") { git push @args } else { git push -u origin $branch @args }
-}
 function reset_file {
     if (-not $args.Count) { Write-Error "Usage: reset_file <path>..."; return }
     foreach ($branch in 'refs/remotes/origin/main', 'refs/remotes/origin/master') {

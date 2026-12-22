@@ -1,6 +1,6 @@
 # Preflight check for dotfiles setup — verifies all prerequisites before chezmoi init
 # Run this in a NEW terminal after init.ps1 completes and manual steps (SSH + ejson) are done.
-# Checks git, bash, git-crypt, chezmoi, ejson, ejson keys, EJSON_KEYDIR, and SSH.
+# Checks Git, Make, sh, git-crypt, chezmoi, ejson, ejson keys, EJSON_KEYDIR, and SSH.
 #
 # Usage:
 #   Invoke-RestMethod -Uri "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master/windows/preflight.ps1" | Invoke-Expression
@@ -10,31 +10,35 @@ $ErrorActionPreference = "Continue"
 Write-Host "--- Dotfiles Preflight Check ---" -ForegroundColor Cyan
 Write-Host ""
 
-# Warn if running as admin (not required)
-if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  Write-Host "Note: Running as Administrator is not required for this script." -ForegroundColor Yellow
-  Write-Host ""
-}
-
 $failed = @()
 
-$miseShims = Join-Path $env:LOCALAPPDATA 'mise\shims'
-if ((Test-Path -LiteralPath $miseShims) -and ($env:PATH -split ';') -notcontains $miseShims) {
-  $env:PATH += ";$miseShims"
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  $failed += 'Run setup in an elevated PowerShell 7 terminal. The full chezmoi apply requires it.'
 }
+
+$setupDirs = @("$env:ProgramFiles\Git\bin", "$env:LOCALAPPDATA\mise\shims",
+  "$HOME\.local\bin", "${env:ProgramFiles(x86)}\GnuWin32\bin")
+$env:PATH = ($setupDirs + @($env:PATH -split ';' | Where-Object { $setupDirs -notcontains $_.TrimEnd('\') })) -join ';'
 
 $tools = [ordered]@{
   git = 'Install Git for Windows with init.ps1.'
+  gh = 'Install GitHub CLI with init.ps1.'
+  mise = 'Install mise with init.ps1.'
+  gcc = 'Install WinLibs POSIX UCRT with init.ps1.'
   bash = 'Ensure C:\Program Files\Git\bin is on PATH.'
+  make = 'Check that GnuWin32.Make installed correctly.'
+  sh = 'Check that Git for Windows installed correctly.'
   'git-crypt' = 'Install git-crypt with MSYS2 and rerun init.ps1 if the shim is missing.'
   chezmoi = 'Run init.ps1 to install chezmoi with mise.'
   ejson = 'Run init.ps1 to install ejson with mise.'
+  netbird = 'Install NetBird with init.ps1.'
 }
 foreach ($tool in $tools.Keys) {
   Write-Host -NoNewline "  $($tool.PadRight(16, '.')) "
   $command = Get-Command $tool -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
   if ($command) {
-    $version = & $command --version 2>&1
+    $versionArg = if ($tool -eq 'netbird') { 'version' } else { '--version' }
+    $version = & $command $versionArg 2>&1
     if ($?) {
       if ($tool -eq 'chezmoi') { $chezmoiCmd = $command }
       Write-Host "PASS ($($version | Select-Object -First 1))" -ForegroundColor Green
@@ -105,8 +109,13 @@ if ($LASTEXITCODE -eq 0) {
   Write-Host "========================================" -ForegroundColor Green
   Write-Host ""
   Write-Host "Next steps:" -ForegroundColor Yellow
-  Write-Host "  chezmoi diff    # preview changes" -ForegroundColor White
-  Write-Host "  chezmoi apply   # apply dotfiles" -ForegroundColor White
+  Write-Host '  $env:GH_TELEMETRY = "false"' -ForegroundColor White
+  Write-Host '  gh auth login' -ForegroundColor White
+  Write-Host '  netbird up' -ForegroundColor White
+  Write-Host '  chezmoi apply --exclude=scripts "$HOME/.config/mise/config.local.toml" "$HOME/.config/mise/config.toml"' -ForegroundColor White
+  Write-Host '  make -C (chezmoi source-path) mise-packages' -ForegroundColor White
+  Write-Host '  chezmoi diff    # preview remaining changes' -ForegroundColor White
+  Write-Host '  chezmoi apply   # apply dotfiles' -ForegroundColor White
 } else {
   Write-Host ""
   Write-Host "chezmoi init failed. Check the error above." -ForegroundColor Red

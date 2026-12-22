@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+import os
+import re
+import sys
+import time
+import tomllib
+from pathlib import Path
+from subprocess import PIPE, Popen, SubprocessError, check_output, run
+
+HOME = Path.home()
+CONFIG = HOME / ".config/mise/config.toml"
+PIN = CONFIG.with_name("config.local.toml")
+LOCK = HOME / ".local/state/mise/opencode-launch.lock"
+TOOL = "npm:@opencode/cli"
+WINDOWS = os.name == "nt"
+MAC = sys.platform == "darwin"
+MISE = "mise"
+if WINDOWS:
+    local = Path(os.environ["LOCALAPPDATA"])
+    winget = local / "Microsoft/WinGet/Links/mise.exe"
+    if winget.is_file():
+        MISE = winget
+    SHIM = local / "mise/shims/opencode.exe"
+    INSTALLS = local / "mise/installs/npm-opencode-cli"
+    SERVER_AND_SHIM = 2
+else:
+    SHIM = HOME / ".local/share/mise/shims/opencode"
+
+ERRORS = (KeyError, OSError, RuntimeError, TypeError, ValueError, SubprocessError)
+CLIENT_VALUE_FLAGS = {"--server", "--session", "-s", "--prompt", "-p"}
+GLOBAL_VALUE_FLAGS = {"--log-level", "--completions"}
+
+
+def output(*args):
+    return check_output(args, cwd=HOME, text=True, stderr=PIPE, timeout=120).strip()
+
+
+def powershell(script):
+    script = "$ErrorActionPreference='Stop'; " + script
+    return output("pwsh", "-NoProfile", "-NonInteractive", "-Command", script)
+
+
+def installed(version):
+    tool = f"{TOOL}@{version}"
+    if not WINDOWS:
+        return output(MISE, "which", "opencode", f"--tool={tool}")
+    binary = Path("node_modules/@opencode/cli/bin/opencode.exe")
+    path = INSTALLS / version / binary
+    if path.is_file() and "MISE_DATA_DIR" not in os.environ:
+        return path
+    return Path(output(MISE, "where", tool)) / binary
+
+
+def number(version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError(f"unexpected OpenCode version: {version!r}")
+    return tuple(map(int, version.split(".")))
+
+
+def pin_text(version):
+    return f'[tools]\n"{TOOL}" = {{ version = "{version}", allow_builds = ["@opencode/cli"] }}\n'
+
+
+def version_in(path):
+    text = path.read_text(encoding="utf-8")
+    entry = tomllib.loads(text)["tools"][TOOL]
+    version = entry["version"] if isinstance(entry, dict) else entry
+    number(version)
+    if path == PIN:
+        text = text.removeprefix("# mise-auto-update: temporary live-version pin\n")
+        if text != pin_text(version):
+            raise RuntimeError(f"custom override in {PIN}; leaving it alone")
+    return version
+
+
+def switch(current, target):
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir=PIN.parent) as directory:
+        temp = Path(directory) / PIN.name
+        temp.write_text(pin_text(target), encoding="utf-8", newline="\n")
+        if version_in(PIN) != current:
+            raise RuntimeError("OpenCode pin changed during update")
+        temp.replace(PIN)
+
+
+def processes_busy(server):
+    if WINDOWS:
+        rows = powershell(
+            "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,ExecutablePath | "
+            'ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.ExecutablePath ?? $_.Name)" }'
+        )
+    else:
+        rows = output("ps", "-axo", "pid=,ppid=,comm=")
+    processes = {}
+    for row in rows.splitlines():
+        pid, parent, path = row.split(maxsplit=2)
+        processes[int(pid)] = int(parent), Path(path)
+    if not processes or (server is not None and server not in processes):
+        raise RuntimeError("cannot verify the OpenCode process list")
+    ancestors = set()
+    pid = server
+    while pid in processes and pid not in ancestors:
+        ancestors.add(pid)
+        pid = processes[pid][0]
+    parents = {parent for parent, _ in processes.values()}
+    for pid, (parent, path) in processes.items():
+        if pid == server:
+            continue
+        name = path.name.casefold().removesuffix(".exe")
+        if name in ("opencode", "opencode2", "opencode desktop"):
+            if pid not in ancestors or path != SHIM:
+                return True
+        elif name == "opencode-pty":
+            if parent != server or pid in parents:
+                return True
+        elif parent == server and name not in ("openconsole", "conhost"):
+            return True
+    return False
+
+
+def connected(pid):
+    if WINDOWS:
+        count = powershell(
+            f"@(Get-NetTCPConnection -OwningProcess {pid} -LocalPort 49374 "
+            "| Where-Object State -eq Established).Count"
+        )
+        return int(count) > 0
+    if MAC:
+        lines = output("netstat", "-an", "-p", "tcp").splitlines()
+        return any(
+            len(row) >= 6 and row[3].endswith(".49374") and row[5] == "ESTABLISHED"
+            for row in map(str.split, lines)
+        )
+    return bool(output("ss", "-Htn", "state", "established", "sport = :49374"))
+
+
+def api(command, path, body=None):
+    import json
+
+    try:
+        if body is None:
+            return json.loads(output(command, "api", "get", f"/api/{path}"))
+        return json.loads(
+            output(command, "api", "post", f"/api/{path}", "--data", json.dumps(body))
+        )
+    except SubprocessError as error:
+        raise RuntimeError(f"cannot check OpenCode {path.partition('?')[0]}") from error
+
+
+def service_info(command):
+    status = output(command, "service", "status")
+    if status == "stopped":
+        return None, None
+    if not status.startswith(("http://", "https://")):
+        raise RuntimeError("cannot verify OpenCode service status")
+    info = api(command, "info")
+    number(info["version"])
+    pid = info["pid"]
+    if type(pid) is not int or pid <= 0:
+        raise TypeError("cannot verify the OpenCode process")
+    return info["version"], pid
+
+
+def active_work(command):
+    if api(command, "session/active")["data"] != {}:
+        return True
+    jobs = api(command, "experimental/job")["data"]
+    return not isinstance(jobs, list) or any(
+        job["status"] not in ("completed", "error", "cancelled") for job in jobs
+    )
+
+
+def plugin_terminals(command, directory, query):
+    from urllib.parse import urlencode
+
+    plugin = "makcimbx.opencode-pty"
+    plugins = api(command, f"plugin?{query}")["data"]
+    if not isinstance(plugins, list):
+        raise TypeError("cannot verify OpenCode plugins")
+    if not any(item["id"] == plugin for item in plugins):
+        return False
+    params = {"directory": directory, "limit": 100}
+    while True:
+        page = api(command, f"session?{urlencode(params)}")
+        if not isinstance(page["data"], list):
+            raise TypeError("cannot verify OpenCode sessions")
+        for session in page["data"]:
+            body = {"input": {"sessionID": session["id"]}}
+            if api(command, f"rpc/{plugin}/list?{query}", body)["output"] != []:
+                return True
+        cursor = page["cursor"].get("next")
+        if not cursor or not page["data"]:
+            return False
+        params = {"cursor": cursor}
+
+
+def busy(command, pid, *, before_switch=False):
+    from urllib.parse import urlencode
+
+    if processes_busy(pid):
+        return True
+    if pid is None:
+        return False
+    if active_work(command) or connected(pid):
+        return True
+    locations = api(command, "debug/location")
+    if not isinstance(locations, list):
+        raise TypeError("cannot verify OpenCode locations")
+    for location in locations:
+        directory = location["directory"]
+        if not isinstance(directory, str):
+            raise TypeError("cannot verify OpenCode location")
+        query = urlencode({"location[directory]": directory})
+        if api(command, f"pty?{query}")["data"] != []:
+            return True
+        if before_switch and plugin_terminals(command, directory, query):
+            return True
+    return processes_busy(pid) or connected(pid) or active_work(command)
+
+
+def stop_service(command):
+    if WINDOWS:
+        powershell(
+            "Get-ScheduledTask -TaskName 'OpenCode Server' | "
+            "Where-Object State -eq Running | Stop-ScheduledTask"
+        )
+    elif MAC:
+        job = f"gui/{os.getuid()}/local.opencode"
+        status = run(["launchctl", "print", job], capture_output=True, check=False)
+        if status.returncode == 0:
+            output("launchctl", "bootout", job)
+    else:
+        output("systemctl", "--user", "stop", "opencode.service")
+    output(command, "service", "stop")
+
+
+def start_service(expected, command):
+    if WINDOWS:
+        powershell("Start-ScheduledTask -TaskName 'OpenCode Server'")
+    elif MAC:
+        plist = HOME / "Library/LaunchAgents/local.opencode.plist"
+        output("launchctl", "bootstrap", f"gui/{os.getuid()}", plist)
+    else:
+        output("systemctl", "--user", "start", "opencode.service")
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if service_info(command)[0] == expected:
+            return
+        time.sleep(1)
+    raise RuntimeError(f"OpenCode {expected} did not start")
+
+
+def verify(command, version):
+    if output(command, "--version").removeprefix("opencode v") != version:
+        raise RuntimeError(f"expected OpenCode {version} at {command}")
+
+
+def recover(current, target, was_running):
+    active = version_in(PIN)
+    previous = installed(current)
+    running, _ = service_info(previous)
+    if running == target:
+        return
+    if running not in (None, current):
+        raise RuntimeError("unexpected OpenCode service version during recovery")
+    if active == target:
+        if was_running and running is None:
+            stop_service(previous)
+            if service_info(previous)[0] is not None:
+                raise RuntimeError("OpenCode service did not stop during recovery")
+        switch(target, current)
+    verify(SHIM, current)
+    if was_running and running is None:
+        start_service(current, previous)
+
+
+def update(current, target, command):
+    if WINDOWS:
+        tasks = output("tasklist.exe", "/FI", "IMAGENAME eq opencode.exe", "/NH")
+        if len(tasks.splitlines()) > SERVER_AND_SHIM:
+            return command
+    version, pid = service_info(command)
+    if version not in (None, current):
+        raise RuntimeError("server and active OpenCode versions differ")
+    if busy(command, pid):
+        return command
+    verify(SHIM, current)
+    install = [MISE, "install", "--yes", f"{TOOL}@{target}"]
+    run(install, cwd=HOME, check=True, timeout=900)
+    candidate = installed(target)
+    verify(candidate, target)
+    if (
+        service_info(command) != (version, pid)
+        or busy(command, pid, before_switch=True)
+        or version_in(CONFIG) != target
+        or version_in(PIN) != current
+        or service_info(command) != (version, pid)
+    ):
+        return installed(version_in(PIN))
+    try:
+        if pid:
+            stop_service(command)
+        switch(current, target)
+        verify(SHIM, target)
+        if pid:
+            start_service(target, candidate)
+    except (Exception, KeyboardInterrupt):
+        try:
+            recover(current, target, pid is not None)
+        except ERRORS as error:
+            sys.exit(f"OpenCode recovery failed: {error}")
+        raise
+    print(f"Updated OpenCode {current} -> {target}", file=sys.stderr)
+    return candidate
+
+
+def select_command():
+    try:
+        current = version_in(PIN)
+        command = installed(current)
+        target = version_in(CONFIG)
+        if number(target) > number(current):
+            return update(current, target, command)
+        return command
+    except ERRORS as error:
+        print(f"OpenCode update skipped: {error}", file=sys.stderr)
+        try:
+            return installed(version_in(PIN))
+        except ERRORS as fallback_error:
+            print(f"Using the OpenCode shim: {fallback_error}", file=sys.stderr)
+            return SHIM
+
+
+def lock(file):
+    if not WINDOWS:
+        import fcntl
+
+        fcntl.flock(file, fcntl.LOCK_EX)
+        return
+    import errno
+    import msvcrt
+
+    file.seek(0)
+    while True:
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_LOCK, 1)
+            return
+        except OSError as error:
+            if error.errno != errno.EDEADLK:
+                raise
+
+
+def launch():
+    args = iter(sys.argv[1:])
+    for arg in args:
+        if arg in GLOBAL_VALUE_FLAGS or arg in CLIENT_VALUE_FLAGS:
+            next(args, None)
+        elif arg in ("update", "upgrade"):
+            sys.exit("Set the OpenCode version in mise and launch c to update.")
+        elif arg == "--" or not arg.startswith("-"):
+            break
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("a+b") as file:
+        lock(file)
+        command = select_command()
+        argv = [command, *sys.argv[1:]]
+        if not WINDOWS:
+            os.execv(command, argv)
+        client = Popen(argv)
+    with client:
+        return client.wait()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(launch())
+    except OSError as error:
+        sys.exit(f"Cannot launch OpenCode: {error}")

@@ -38,6 +38,18 @@ def jsonlint():
     check(["jsonlint", "--quiet", "--comments", "--trailing-commas"], comments)
 
 
+def pwshlint():
+    files = [
+        path
+        for path in sources()
+        if path.name.removesuffix(".tmpl").endswith((".ps1", ".psm1", "_ps1"))
+    ]
+    check(
+        ["pwsh", "-NoProfile", "-NonInteractive", "-File", "makefiles/pwshlint.ps1"],
+        files,
+    )
+
+
 def scripts(python):
     suffixes = (".py",) if python else (".sh", ".bash")
     interpreter = rb"python[0-9.]*" if python else rb"(?:ba|da|k)?sh"
@@ -75,6 +87,7 @@ def lint_scripts(python):
             target.write_text(
                 re.sub(r"{{[^}\n]*}}", '"template"' if python else "template", text),
                 encoding="utf-8",
+                newline="\n",
             )
             target.chmod(path.stat().st_mode)
             templates.append(path)
@@ -85,6 +98,8 @@ def lint_scripts(python):
 if __name__ == "__main__":
     if sys.argv[1] == "jsonlint":
         jsonlint()
+    elif sys.argv[1] == "pwshlint":
+        pwshlint()
     elif sys.argv[1] in ("shellcheck", "ruff"):
         lint_scripts(sys.argv[1] == "ruff")
     else:

@@ -12,21 +12,21 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
 }
 
 # Set Execution Policy
-Write-Host "`n[1/16] Setting Execution Policy..."
+Write-Host "`n[1/13] Setting Execution Policy..."
 $currentPolicy = Get-ExecutionPolicy -Scope CurrentUser
 if ($currentPolicy -ne "RemoteSigned") {
   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
 }
 
 # Enable Developer Mode
-Write-Host "`n[2/16] Enabling Developer Mode..."
+Write-Host "`n[2/13] Enabling Developer Mode..."
 $devRegPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
 if (!(Test-Path $devRegPath)) { New-Item -Path $devRegPath -Force | Out-Null }
 Set-ItemProperty -Path $devRegPath -Name "AllowDevelopmentWithoutDevLicense" -Value 1 -Force
 Set-ItemProperty -Path $devRegPath -Name "AllowAllTrustedApps" -Value 1 -Force
 
 # UI Customization (Dark Theme, Taskbar Left, Disable Bing Search)
-Write-Host "`n[3/16] Applying UI Preferences (Dark Theme, Taskbar Left, No Bing)..."
+Write-Host "`n[3/13] Applying UI Preferences (Dark Theme, Taskbar Left, No Bing)..."
 $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 Set-ItemProperty -Path $personalize -Name "AppsUseLightTheme" -Value 0 -Force
 Set-ItemProperty -Path $personalize -Name "SystemUsesLightTheme" -Value 0 -Force
@@ -40,24 +40,24 @@ Set-ItemProperty -Path $search -Name "BingSearchEnabled" -Value 0 -Force
 Set-ItemProperty -Path $search -Name "CortanaConsent" -Value 0 -Force
 
 # Explorer Preferences
-Write-Host "`n[4/16] Configuring Explorer (Show Hidden, Show Extensions)..."
+Write-Host "`n[4/13] Configuring Explorer (Show Hidden, Show Extensions)..."
 Set-ItemProperty -Path $advanced -Name "Hidden" -Value 1 -Force
 Set-ItemProperty -Path $advanced -Name "HideFileExt" -Value 0 -Force
 
 # Check and Install OpenSSH Client
-Write-Host "`n[5/16] Checking OpenSSH Client..."
+Write-Host "`n[5/13] Checking OpenSSH Client..."
 $sshCapability = Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH.Client*'
 if ($sshCapability.State -ne 'Installed') {
   Add-WindowsCapability -Online -Name $sshCapability.Name | Out-Null
 }
 
 # Configure SSH Agent Service
-Write-Host "`n[6/16] Configuring SSH Agent Service..."
+Write-Host "`n[6/13] Configuring SSH Agent Service..."
 Set-Service -Name ssh-agent -StartupType Automatic
 if ((Get-Service ssh-agent).Status -ne "Running") { Start-Service ssh-agent }
 
 # Enable WSL2
-Write-Host "`n[7/16] Enabling WSL2 (VirtualMachinePlatform + Windows Subsystem for Linux)..."
+Write-Host "`n[7/13] Enabling WSL2 (VirtualMachinePlatform + Windows Subsystem for Linux)..."
 $wslState = (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux).State
 $vmState = (Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform).State
 if ($wslState -ne "Enabled") {
@@ -80,7 +80,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Download and Install apps via Winget
-Write-Host "`n[8/16] Installing apps via Winget..."
+Write-Host "`n[8/13] Installing apps via Winget..."
 $dotfilesUrl = "https://raw.githubusercontent.com/Mayurifag/.dotfiles/master"
 $readManifest = {
   param($file)
@@ -97,7 +97,7 @@ foreach ($app in (& $readManifest Wingetfile)) {
 }
 
 # Refresh Environment Variables for the current process
-Write-Host "`n[9/16] Refreshing environment PATH..."
+Write-Host "`n[9/13] Refreshing environment PATH..."
 $refreshPath = {
   $env:PATH = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
   foreach ($dir in "C:\Program Files (x86)\GnuWin32\bin", "C:\Program Files\Git\usr\bin", "C:\Program Files\Git\mingw64\bin",
@@ -109,7 +109,7 @@ $refreshPath = {
 }
 & $refreshPath
 
-Write-Host "`n[10/16] Installing git-crypt shim..."
+Write-Host "`n[10/13] Installing git-crypt shim..."
 $gitCryptShimDir = Join-Path $HOME ".local\bin"
 $gitCryptShim = Join-Path $gitCryptShimDir "git-crypt.cmd"
 $gitCryptShimBody = @'
@@ -128,29 +128,8 @@ if (($userPath -split ';').TrimEnd('\') -notcontains $gitCryptShimDir) {
   [Environment]::SetEnvironmentVariable("Path", $updatedPath, "User")
 }
 
-# Configure mise in PowerShell profile
-# Always target the PS7 profile explicitly — using $PROFILE here would write to the
-# PS5.1 profile if init.ps1 is invoked via powershell.exe instead of pwsh.exe.
-Write-Host "`n[11/16] Configuring mise in PowerShell profile..."
-$ps7Profile = "$env:USERPROFILE\Documents\PowerShell\Microsoft.PowerShell_profile.ps1"
-$profileDir = Split-Path -Parent $ps7Profile
-if (!(Test-Path $profileDir)) { New-Item -ItemType Directory -Path $profileDir -Force | Out-Null }
-$miseLine = 'mise activate pwsh | Out-String | Invoke-Expression'
-if (!(Test-Path $ps7Profile) -or !(Select-String -Path $ps7Profile -Pattern 'mise activate pwsh', 'DotfilesProfile\.psm1' -Quiet)) {
-  Add-Content -Path $ps7Profile -Value $miseLine
-}
-
-Write-Host "`n[12/16] Checking make..."
-if (Get-Command make -ErrorAction SilentlyContinue) {
-  Write-Host "  make found: $(make --version 2>&1 | Select-Object -First 1)" -ForegroundColor Green
-}
-else {
-  Write-Host "  Warning: make not found on PATH. GnuWin32.Make may not have installed correctly." -ForegroundColor Yellow
-  Write-Host "  This is non-blocking — packages will be installed directly." -ForegroundColor Yellow
-}
-
 # Bootstrap mise config (chezmoi hasn't run yet — download from GitHub)
-Write-Host "`n[13/16] Bootstrapping mise config..."
+Write-Host "`n[11/13] Bootstrapping mise config..."
 $miseConfigDir = Join-Path $HOME ".config\mise"
 $miseConfigFile = Join-Path $miseConfigDir "config.toml"
 
@@ -185,63 +164,13 @@ else {
   Write-Host "  mise config has no unresolved template markers at $miseConfigFile — preserving" -ForegroundColor Green
 }
 
-# Install mise runtimes
-Write-Host "`n[14/16] Installing mise runtimes (node, go, python, rust, ruby, uv, bun, chezmoi, ...)..."
-Write-Host "  This may take several minutes on first run." -ForegroundColor Yellow
-mise install --yes
-if ($LASTEXITCODE -ne 0) { throw "Failed to install mise runtimes." }
-
-# Refresh PATH to pick up mise shims
-& $refreshPath
-mise bootstrap services apply --yes
-if ($LASTEXITCODE -ne 0) { throw "Failed to apply mise services." }
-
-# Install language packages (npm, cargo, go, gem, uv)
-Write-Host "`n[15/16] Installing language packages..."
-$packages = @{}
-foreach ($file in "npmfile", "Rustfile", "Gofile", "Rubyfile", "uv-file") {
-  $packages[$file] = @(& $readManifest $file)
-}
-
-Write-Host "  Installing npm global packages..." -ForegroundColor Yellow
-$npmPkgs = $packages.npmfile
-if ($npmPkgs.Count) {
-  npm install -g @npmPkgs
-  if ($LASTEXITCODE -ne 0) { throw "Failed to install npm packages." }
-}
-
-Write-Host "  Installing Rust packages (cargo)..." -ForegroundColor Yellow
-foreach ($pkg in $packages.Rustfile) {
-  cargo install $pkg
-  if ($LASTEXITCODE -ne 0) { throw "Failed to install Rust package: $pkg" }
-}
-
-Write-Host "  Installing Go packages..." -ForegroundColor Yellow
-foreach ($pkg in $packages.Gofile) {
-  go install "$pkg@latest"
-  if ($LASTEXITCODE -ne 0) { throw "Failed to install Go package: $pkg" }
-}
-
-Write-Host "  Installing Ruby gems..." -ForegroundColor Yellow
-gem update --system
-if ($LASTEXITCODE -ne 0) { throw "Failed to update RubyGems." }
-$rubyPkgs = $packages.Rubyfile
-if ($rubyPkgs.Count) {
-  gem install @rubyPkgs
-  if ($LASTEXITCODE -ne 0) { throw "Failed to install Ruby gems." }
-}
-
-Write-Host "  Installing uv tools..." -ForegroundColor Yellow
-foreach ($pkg in $packages["uv-file"]) {
-  $uvArgs = -split $pkg
-  uv tool install @uvArgs
-  if ($LASTEXITCODE -ne 0) { throw "Failed to install uv tool: $($uvArgs[0])" }
-}
-
-Write-Host "  Language packages installed." -ForegroundColor Green
+# The checkout provides make mise-packages for the rest.
+Write-Host "`n[12/13] Installing chezmoi and ejson..."
+mise install --yes chezmoi ejson
+if ($LASTEXITCODE -ne 0) { throw "Failed to install chezmoi and ejson." }
 
 # Set EJSON_KEYDIR user environment variable (ejson defaults to /opt/ejson/keys on all platforms)
-Write-Host "`n[16/16] Setting EJSON_KEYDIR environment variable..."
+Write-Host "`n[13/13] Setting EJSON_KEYDIR environment variable..."
 $ejsonKeyDir = Join-Path $env:USERPROFILE ".ejson\keys"
 [System.Environment]::SetEnvironmentVariable("EJSON_KEYDIR", $ejsonKeyDir, "User")
 $env:EJSON_KEYDIR = $ejsonKeyDir

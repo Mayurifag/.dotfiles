@@ -4,7 +4,6 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $listenAddress = ([ipaddress]((& netbird status --ipv4 | Out-String).Trim())).ToString()
 
-# OpenCode: {{ regexFind `(?m)^"npm:@opencode/cli"[^\r\n]*` (include "dot_config/mise/config.toml.tmpl") | sha256sum }}
 $opencode = Join-Path $env:LOCALAPPDATA 'mise/shims/opencode.exe'
 $taskName = 'OpenCode Server'
 
@@ -42,7 +41,6 @@ if (@(Get-CimInstance Win32_Process -Filter "Name = 'opencode.exe' OR Name = 'op
 if ((Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue).State -eq 'Running') {
     throw 'The OpenCode scheduled task is running; retry after it stops.'
 }
-mise install npm:@opencode/cli
 & $opencode service set hostname $listenAddress
 & $opencode service set port 49374
 & $opencode service set remote false

@@ -5,6 +5,9 @@
 .agents/skills/day-plan
 .agents/skills/factory/SKILL.md
 .agents/skills/review
+.agents/skills/sync-machine/SKILL.md
+.agents/skills/sync-machine/references/bootstrap.md
+.agents/skills/sync-machine/scripts/sync_state.py
 .config/ghostty/config
 .config/handy/words.json
 .config/mise/npmfile
@@ -29,6 +32,7 @@
 .local/bin/dev-cleanup
 .local/bin/handy-words
 .local/bin/handy-words.cmd
+.local/bin/mise-auto-update
 .local/bin/nas
 .local/bin/nas.cmd
 .local/bin/oc-tabs
@@ -39,6 +43,8 @@
 .local/espanso_managed_bins/c.cmd
 .local/espanso_managed_bins/czsrc
 .local/espanso_managed_bins/czsrc.cmd
+.local/espanso_managed_bins/sync-machine-runner
+.local/espanso_managed_bins/sync-machine-runner.ps1
 {{ if ne .chezmoi.os "windows" -}}
 .local/espanso_managed_bins/energy
 .local/espanso_managed_bins/energy.cmd
@@ -49,6 +55,8 @@
 .local/share/systemd/system-sleep/faex9-fans
 .local/share/systemd/user/dev-cleanup.service
 .local/share/systemd/user/dev-cleanup.timer
+.local/share/systemd/user/mise-auto-update.service
+.local/share/systemd/user/mise-auto-update.timer
 .local/state/dev-cleanup/latest.log
 .local/state/opencode/iterm-tabs.json
 airules/dota/macos.md
@@ -67,6 +75,7 @@ Library/Application Support/Übersicht/widgets/disk-space.jsx
 Library/Application Support/Übersicht/widgets/thermal-status.jsx
 Library/Application Support/Übersicht/widgets/wifi-status.jsx
 Library/LaunchAgents/local.dev-cleanup.plist
+Library/LaunchAgents/local.mise-auto-update.plist
 Library/Services/PNG to ICNS.workflow
 .config/waystt/.env
 zsh/mise/activate.zsh

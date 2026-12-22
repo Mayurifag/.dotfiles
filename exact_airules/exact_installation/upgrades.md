@@ -14,8 +14,10 @@ routine work unattended. Isolate blocked steps, continue independent work and as
   launchers and fresh shells separately. Include shims, interpreters, npm prefixes, shared libraries and network access.
   Protect everything needed to keep working and recover, including mise itself and the updater's Python.
 - Check bulk commands for implicit upgrades, pruning and restarts. Exclude protected dependencies from early batches.
-  Preserve working versions and settings. Pin the live OpenCode version in mise before staging can move `latest`.
-  Respect existing overrides. Never assume a temporary pin is stale.
+  Preserve working versions, settings and local overrides.
+- Only `c` may update OpenCode, at launch, with no other clients and a newer exact version in
+  `~/.config/mise/config.toml`. Change the target in chezmoi. Leave the active `config.local.toml` pin to `c`.
+  Exclude OpenCode from bulk upgrades and pruning. Never schedule an update or run `c` to force one.
 
 ## iTerm2 Quick Terminal
 
@@ -39,8 +41,8 @@ routine work unattended. Isolate blocked steps, continue independent work and as
 - Switch one dependency at a time. Never replace the only working manager, launcher or recovery tool from inside its
   own dependency chain. Test the rollback path first. Keep the old setup usable until verification passes.
 - If the switch can interrupt the agent, hand it to an independent user job outside the affected process tree and
-  runtime paths. Prefer existing updaters. Verify what they cover: `mise-auto-update` handles OpenCode, not mise,
-  Node migration or cleanup. Use launchd on macOS, systemd user units on Linux or Task Scheduler on Windows as applicable.
+  runtime paths. This excludes OpenCode updates. Prefer existing updaters. Use launchd on macOS, systemd user units
+  on Linux or Task Scheduler on Windows as applicable.
 - Test the handoff as the intended user before relying on it. The job must finish without the agent: use exact targets,
   bounded retries, rollback, cleanup and a durable nonsecret result. On interruption, recheck state before resuming.
 - Prevent concurrent updates. Recheck versions, sessions, jobs, terminals, processes and file locks just before switching.

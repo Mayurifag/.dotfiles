@@ -1,0 +1,9 @@
+{{- $installed := output "mise" "-C" .chezmoi.homeDir "ls" "--current" "--installed" "--json" "npm:@opencode/cli" | fromJson -}}
+{{- $entry := regexFind `(?m)^"npm:@opencode/cli"[^\r\n]*` (include "dot_config/mise/config.toml.tmpl") -}}
+{{- if $installed -}}
+{{- $version := (first $installed).version -}}
+{{- if not (regexMatch `^\d+\.\d+\.\d+$` $version) }}{{ fail "Cannot pin the installed OpenCode version" }}{{ end -}}
+{{- $entry = regexReplaceAll `\d+\.\d+\.\d+` $entry $version -}}
+{{- end -}}
+[tools]
+{{ $entry }}

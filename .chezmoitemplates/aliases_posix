@@ -33,15 +33,6 @@ cz_apply_files() {
   printf '%s\n' '[czapply] Apply complete. Reloading shell configuration...'
 }
 
-gp() {
-  local branch
-  branch=$(git symbolic-ref --short HEAD) || return
-  if [ -z "$(git config "branch.${branch}.merge")" ]; then
-    git push -u origin "$branch" "$@"
-  else
-    git push "$@"
-  fi
-}
 reset_file() {
   local branch
   if [ "$#" -eq 0 ]; then

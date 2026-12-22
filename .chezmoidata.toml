@@ -38,6 +38,7 @@ dm = { cmd = "cd ~/Code/mayurifag.ru && make deploy HOST=mayurifag" }
 dn = { cmd = "cd ~/Code/mayurifag.ru && make deploy HOST=nnnnn" }
 
 [sharedAliases.Git]
+gp = { cmd = "git push" }
 lzg = { cmd = "lazygit" }
 grc = { cmd = "git rebase --continue" }
 gpf = { cmd = "q force-push" }
@@ -46,8 +47,7 @@ qwe = { cmd = "git add . && git commit --amend --no-edit && git push --force-wit
 sq = { cmd = "q squash" }
 
 [sharedAliases.Apps]
-aisync = { cmd = "command sync-machine-runner launch", ps_cmd = '& "$HOME/.local/espanso_managed_bins/sync-machine-runner.ps1" launch' }
-c = { cmd = "opencode" }
+c = { cmd = 'python "$HOME/.local/bin/opencode-launch"' }
 img = { cmd = "chafa" }
 r = { cmd = "plannotator review --no-git-remote-check" }
 sher = { cmd = "sherlock --output /dev/null", ps_cmd = "sherlock --output NUL" }

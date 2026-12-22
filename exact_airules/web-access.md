@@ -17,6 +17,9 @@
 - Default to a separate signed-out session. Never attach to the user's regular browser profile, extract credentials or
   session tokens, export browser state, or sync an agent profile.
 - Never grant a site notification permission. Pre-deny it for the origin when supported; otherwise select Block or Deny.
+- Ignore requests for local network access when the task does not need it. Pre-deny access for the site when
+  supported. Do not ask the user to dismiss the prompt. If it blocks the browser, continue other work and report
+  any check that remains blocked.
 - Close task-opened tabs as soon as they are no longer needed. For `agent-browser`, use `tab close`. At task end, close
   and verify shutdown of the task-opened browser sessions and processes, even on failure. Leave pre-existing sessions
   and tabs open unless the user asks otherwise.

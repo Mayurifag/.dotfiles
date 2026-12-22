@@ -8,6 +8,7 @@ DOTFILES_DIR=${DOTFILES_DIR:-$(
 )}
 MISE_CONFIG=${MISE_CONFIG:-$DOTFILES_DIR/dot_config/mise/config.toml.tmpl}
 MISE_TARGET=${MISE_TARGET:-$HOME/.config/mise/config.toml}
+MISE_TARGETS=("$(dirname "$MISE_TARGET")/config.local.toml" "$MISE_TARGET")
 MISE_RUNTIME_TOOLS=${MISE_RUNTIME_TOOLS:-"node go python rust ruby"}
 
 is_windows() {
@@ -21,33 +22,11 @@ if is_windows; then
   PATH="/usr/bin:/bin:$PATH"
 fi
 
-cargo_bin=${CARGO_HOME:-$HOME/.cargo}/bin
-if [ -d "$cargo_bin" ]; then
-  case ":$PATH:" in
-  *":$cargo_bin:"*) : ;;
-  *) PATH="$cargo_bin:$PATH" ;;
-  esac
-fi
-
 require_command() {
   if ! command -v "$1" >/dev/null 2>&1; then
     printf 'error: required command not found in PATH: %s\n' "$1" >&2
     return 1
   fi
-}
-
-require_rust_package_tools() {
-  require_command cargo
-  require_command rustc
-
-  host=$(rustc -vV | awk '/^host:/ { print $2 }')
-  case "$host" in
-  *-pc-windows-gnu)
-    for command_name in gcc.exe dlltool.exe ar.exe ld.exe; do
-      require_command "$command_name"
-    done
-    ;;
-  esac
 }
 
 wanted_packages() {
@@ -70,6 +49,7 @@ mise_tools_in_file() {
     next if /^\s*#/ || /\bauto_update\s*=/;
     next unless /^\s*"?([^"=]+?)"?\s*=\s*(?:\{\s*version\s*=\s*)?"([^"]+)"/;
     my ($tool, $version) = ($1, $2);
+    next if $tool eq "npm:\@opencode/cli";
     $version = "pinned" if /\bchecksum\s*=/;
     print "$tool $version\n";
   ' "$1"
@@ -108,14 +88,14 @@ pin_mise_tools() {
     cp "$candidate" "$MISE_CONFIG"
     written=1
   fi
-  chezmoi apply "$MISE_TARGET"
+  chezmoi apply "${MISE_TARGETS[@]}"
 }
 
 restore_mise_config() {
   local status=$?
   if ((status != 0 && written)); then
     if cmp -s "$MISE_CONFIG" "$candidate"; then
-      cp "$backup" "$MISE_CONFIG" && chezmoi apply "$MISE_TARGET" ||
+      cp "$backup" "$MISE_CONFIG" && chezmoi apply "${MISE_TARGETS[@]}" ||
         printf 'error: could not restore %s\n' "$MISE_TARGET" >&2
     else
       printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
@@ -142,7 +122,7 @@ mise_sync() (
       mise_tools_in_file "$candidate" >"$tools"
       pin_mise_tools
     else
-      mise exec -- chezmoi apply "$MISE_TARGET"
+      mise exec -- chezmoi apply "${MISE_TARGETS[@]}"
     fi
     winget_packages
     mise_install
@@ -151,7 +131,7 @@ mise_sync() (
     mise bootstrap services apply --yes
     prune_mise_installs
   else
-    chezmoi apply "$MISE_TARGET"
+    chezmoi apply "${MISE_TARGETS[@]}"
     mise_tools_in_file "$MISE_TARGET" | while read -r tool version; do
       [ -n "$version" ] || continue
       is_mise_runtime_tool "$tool" || printf '%s %s\n' "$tool" "$version"
@@ -159,11 +139,9 @@ mise_sync() (
     pin_mise_tools
     while read -r tool version; do
       [ -n "$version" ] || continue
-      [ "$tool" = npm:@opencode/cli ] && continue
       mise install --yes "$tool"
     done <"$tools"
     mise reshim
-    update_opencode
   fi
 )
 
@@ -177,15 +155,10 @@ mise_install() {
   mise install --yes
   mise upgrade --yes --exclude npm:@opencode/cli
   mise reshim
-  update_opencode
-}
-
-update_opencode() {
-  MISE_AUTO_INSTALL=0 mise exec -- python "$DOTFILES_DIR/dot_local/bin/executable_mise-auto-update"
 }
 
 install_language_packages() {
-  for manager in node rust ruby go uv; do
+  for manager in node ruby go uv; do
     reconcile_packages "$manager"
   done
 }
@@ -218,12 +191,6 @@ node_inventory() {
     for (const [file, entries] of Object.entries({ remove, install }))
       fs.writeFileSync(dir + "/" + file, Array.from(entries, value => value + "\n").join(""));
   ' "$tmp"
-}
-
-rust_inventory() {
-  [ "$mode" = clean ] || require_rust_package_tools
-  wanted_packages "$DOTFILES_DIR/install/Rustfile" | sort -u >"$tmp/want"
-  cargo install --list | awk '/^[^[:space:]].*:$/ { sub(/:.*/, "", $1); print $1 }' | sort -u >"$tmp/have"
 }
 
 ruby_inventory() {
@@ -325,12 +292,6 @@ node_install() {
   done <"$tmp/install"
 }
 
-rust_install() {
-  comm -23 "$tmp/want" "$tmp/have" | while IFS= read -r pkg; do
-    [ -n "$pkg" ] && cargo install "$pkg"
-  done
-}
-
 ruby_install() {
   while IFS= read -r gem; do
     gem install "$gem"
@@ -350,7 +311,6 @@ uv_install() {
 }
 
 node_remove() { "$npm_cmd" uninstall -g "$@"; }
-rust_remove() { cargo uninstall "$@"; }
 ruby_remove() { gem uninstall -a -x --abort-on-dependent "$@"; }
 go_remove() {
   for pkg; do
@@ -370,6 +330,19 @@ reconcile_packages() (
   trap 'rm -rf "$tmp"' EXIT
   trap 'exit 1' HUP INT TERM
   "${manager}_inventory"
+  if [ "$mode" = install ]; then
+    "${manager}_install"
+    "${manager}_inventory"
+    if [ -f "$tmp/install" ]; then
+      missing=$(cat "$tmp/install")
+    else
+      missing=$(comm -23 "$tmp/want" "$tmp/have")
+    fi
+    if [ -n "$missing" ]; then
+      printf 'error: missing %s packages after installation; skipping removal:\n%s\n' "$manager" "$missing" >&2
+      exit 1
+    fi
+  fi
   [ -f "$tmp/remove" ] || comm -23 "$tmp/have" "$tmp/want" >"$tmp/remove"
   removals=()
   while IFS= read -r pkg; do
@@ -379,7 +352,6 @@ reconcile_packages() (
     "${manager}_remove" "${removals[@]}"
   fi
   if [ "$mode" = install ]; then
-    "${manager}_install"
     mise reshim
   fi
 )
@@ -395,8 +367,8 @@ vicinae-package) vicinae_package ;;
 winget-packages) winget_packages ;;
 install-language-packages) install_language_packages ;;
 update-rubygems) update_rubygems ;;
-node-packages | rust-packages | ruby-packages | go-packages | uv-packages) reconcile_packages "${1%-packages}" ;;
-clean-node-packages | clean-rust-packages | clean-ruby-packages | clean-go-packages | clean-uv-packages)
+node-packages | ruby-packages | go-packages | uv-packages) reconcile_packages "${1%-packages}" ;;
+clean-node-packages | clean-ruby-packages | clean-go-packages | clean-uv-packages)
   manager=${1#clean-}
   reconcile_packages "${manager%-packages}" clean
   ;;

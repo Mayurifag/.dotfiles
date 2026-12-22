@@ -2,14 +2,18 @@
 set -eu
 
 # Service: {{ include "Library/private_LaunchAgents/private_local.opencode.plist.tmpl" | sha256sum }}
-# OpenCode: {{ regexFind `(?m)^"npm:@opencode/cli"[^\r\n]*` (include "dot_config/mise/config.toml.tmpl") | sha256sum }}
 opencode="$HOME/.local/share/mise/shims/opencode"
 if [ ! -x "$opencode" ]; then
   mise install npm:@opencode/cli
 fi
-{{ template "opencode_idle_guard_posix" . }}
-mise install npm:@opencode/cli
 domain="gui/$(id -u)"
+if launchctl print "$domain/local.opencode" 2>/dev/null | grep -q '^[[:space:]]*state = running$' &&
+  "$opencode" service status | grep -Eq '^https?://' &&
+  [ "$("$opencode" service get hostname)" = "127.0.0.1" ] &&
+  [ "$("$opencode" service get port)" = "49374" ]; then
+  exit 0
+fi
+{{ template "opencode_idle_guard_posix" . }}
 plist="$HOME/Library/LaunchAgents/local.opencode.plist"
 plutil -lint "$plist"
 launchctl bootout "$domain/local.opencode" 2>/dev/null || true

@@ -69,7 +69,7 @@
 {{- if stat $heliumShortcut }}
 {{- $heliumId := output "pwsh.exe" "-NoProfile" "-NonInteractive" "-Command" `(New-Object -ComObject Shell.Application).NameSpace("$env:APPDATA\Microsoft\Windows\Start Menu\Programs").ParseName('Helium.lnk').ExtendedProperty('System.AppUserModel.ID')` | trim | lower }}
 {{- if $heliumId }}
-        {{ printf "win32:aumid:%s" $heliumId | toJson }}: {"shortcut": "super+X"},
+        {{ printf "win32:aumid:%s" $heliumId | toJson }}: {"alias": "h", "shortcut": "super+X"},
 {{- end }}
 {{- end }}
 {{- else if eq .chezmoi.os "darwin" }}

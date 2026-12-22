@@ -12,6 +12,7 @@ export FZF_DEFAULT_COMMAND='rg --files --hidden'
 export FZF_DEFAULT_OPTS='-m --height 50% --border=rounded'
 export CTX7_TELEMETRY_DISABLED=1
 export DO_NOT_TRACK=1
+export NO_ANON_PING=1
 export HOMEBREW_NO_ANALYTICS=1
 export NEXT_TELEMETRY_DISABLED=1
 export VSCODE_TELEMETRY_LEVEL=off

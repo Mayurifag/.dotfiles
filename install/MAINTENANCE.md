@@ -2,8 +2,12 @@
 
 Use `make node-packages` to install the global npm packages in `install/npmfile` and remove unlisted packages from the
 active Node installation.
-Mise pruning skips Node, Python, and Rust. Before removing an old runtime, check project pins, running processes, and
+Mise pruning skips Node, Python, Rust, and OpenCode. Before removing an old runtime, check project pins, running processes, and
 references mise can miss: global npm packages, virtual environment paths, and Rustup overrides.
+
+Mise owns the Cargo tools listed in its config. Package sync leaves direct `cargo install` packages alone.
+Change the OpenCode target in `dot_config/mise/config.toml.tmpl`. The `c` launcher switches versions when idle.
+Keep unrelated local mise settings separate from its generated `config.local.toml` pin. A custom pin stays manual.
 
 ## Standalone tools
 
