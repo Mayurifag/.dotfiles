@@ -1,94 +1,89 @@
 # General Coding
 
-## Task References
+## Before Editing
 
-- Dependencies, tooling, tool versions, lockfiles, update exclusions, workarounds, or rule/check suppressions ->
-  `general-coding/dependencies.md`
-- Planning and running checks for code or configuration changes -> `general-coding/verification.md`
+- Check branch, HEAD, index, unstaged and untracked work first. Recheck affected files before writing and reporting.
+  Preserve unfamiliar edits, including concurrent changes to your files. Isolate conflicts or pause only affected work.
+- Use separate branches/worktrees and resources for concurrent tasks. Run dependent or inseparable work sequentially.
+  Verify after integration.
+- Trace affected code, callers, exports, tests, fixtures and config. List requirements (names, behavior, placement,
+  scope, exclusions). Plan checks now and verify each requirement before finishing.
+- Check compatibility, disclosure and data loss. Resolve assumptions from requirements and code. Explain and ask before
+  broad changes or consequential ambiguous choices. For large tasks, map dependencies and verify end-to-end slices
+  when practical. Record incidental findings without expanding scope.
+- Test design, edits or review -> `general-coding/tests.md`
+- Evaluating or changing dependencies, tooling, pins, lockfiles, exclusions, workarounds or suppressions
+  (not just running tools) -> `general-coding/dependencies.md`
+- Adding third-party code, binaries or assets, including vendor-specific material -> `general-coding/vendor.md`
 
-## Scope
+## Ownership and Scope
 
-- Read affected code and trace callers, tests, fixtures, config, and exports before editing.
-- Before migration estimates/user actions, check integration links, accessible authorized deployed config, and built-in
-  migration features. Mark unverified claims uncertain.
-- Assess data loss, disclosure, and compatibility. Resolve behavior-changing assumptions from requirements/code; explain
-  and ask before consequential ambiguous choices or broad changes.
-- Checklist explicit constraints: names, behavior, placement, file scope, exclusions. Verify each before finishing.
-- For larger work, identify dependencies; finish and verify end-to-end slices when practical. Record incidental findings
-  without expanding scope.
-- Concurrent tasks -> separate branches/worktrees; isolate shared resources too. If dependent or unsafe to isolate, work
-  sequentially. Reverify after integration.
-- Another session may be editing the same checkout. Check branch, HEAD, staged, unstaged, and untracked changes at
-  the start. Recheck affected files before writing and before reporting results. Preserve unfamiliar edits, including
-  new changes in files you touched. If work overlaps, isolate it or pause only the conflicting part.
+- For “my projects”, verify main authorship from instructions, remotes, upstream metadata and history. Check upstream
+  separately. A checkout, write access or fork ownership is insufficient.
+- User-owned: optimize design within scope over diff size. Break compatibility only when required. Explain the impact
+  and get approval before discarding user data or making it unreadable. No shims, migration layers or legacy fallbacks
+  unless requested.
+- External: make the smallest correct, maintainable, reviewable change. Follow project conventions and compatibility.
+  Include needed tests/docs. Avoid unrelated refactors, formatting, dependencies and speculation. Notify before editing
+  more than about five files. Explain tradeoffs and get approval before broadening scope or unrequested breaking changes.
+- Default to the minimal scope. “Perfect,” “long-term,” “generic” and “must never break anything” do not authorize extra
+  platforms, tiers, modes or settings. Limit future ideas to one line.
 
-## Changes
+## Implementation
 
-- Local development servers -> prefer an unused, uncommon high port per project. Keep standard ports and common dev
-  defaults (e.g., 80, 443, 3000, 5173, 8000, 8080) free for ad hoc tests unless explicitly requested or required.
-  For automated tests that do not need a fixed port, let the OS assign one (port 0).
-- Unless the user or project specifies otherwise, assume current stable browsers and software. Use modern APIs,
-  tools, and optimizations when they simplify the work or improve performance. Do not target Internet Explorer or
-  add legacy fallbacks unless required.
-- Do not vendor third-party code/assets/binaries/dependency trees unless explicitly requested. Use package managers or
-  pinned upstream fetches; store declarations and project-owned overrides, not downloaded payloads.
-- Vendor-specific assets (e.g. Apple emoji) -> prefer native assets, a CDN, a package, or a pinned fetch over repository
-  copies. For any rare exception, compare alternatives and tradeoffs, explain why a copy is proposed, verify
-  redistribution rights, and ask the user to explicitly approve adding the specific files to the repository, even if
-  requested.
-- Use the smallest clear implementation: direct control flow and idiomatic code. Reduce concepts/special
-  cases before lines; never sacrifice correctness or readability.
-- Give variables, functions, types, modules, files, and other code elements names that state their purpose without
-  ambiguity.
-- Never create a project folder named `utils` or use another vague catch-all name such as `helpers` or `misc`. Name
-  folders for the feature, domain, or responsibility they contain.
-- Do not use comments in source code, scripts, or templates, except rustdoc required by the [Rust rules](rust.md).
-  This ban includes other doc comments and tool directives written as comments.
-- Keep behavior consistent across supported OSes and prefer shared code. Use OS-specific code or exclusions only for an
-  explicit requirement or a verified platform constraint; explain why. Do not skip an OS merely because a cleanup target
-  is usually absent there if removal already handles missing targets.
-- For “my projects”, check project instructions, remotes, upstream metadata and authorship history. A local checkout,
-  write access or ownership of a fork alone does not establish main authorship. Evaluate the upstream separately.
-- User-owned -> optimize design within scope, not diff size. Make breaking changes only when the task requires them.
-  Before discarding existing user data or making it unreadable, explain the impact and get approval. Do not add
-  compatibility shims, migration layers, or legacy fallbacks unless requested.
-- External -> smallest correct, maintainable, reviewable change following project conventions/compatibility. Include
-  necessary tests/docs; avoid unrelated refactoring, formatting, dependencies, and speculation. Ask before scope
-  expansion or unrequested breaking changes.
-- Add abstractions/wrappers/layers/options/files only to clarify required implementation and maintenance, not just
-  remove repetition. Keep small duplication rather than flags, callbacks, or unrelated coupling; follow mandatory
-  conventions.
-- Before adding another place to store information or define behavior, identify what already owns it. Reuse that source
-  if it meets the requirement. If you need a second source, explain why and define how to keep them in sync.
-- Default to the minimal in-scope approach. For external changes touching more than about five files, notify the user
-  before editing. If a broader approach is worth considering, explain the tradeoffs and get approval before taking it.
-- “Perfect,” “long-term,” “generic,” or “must never break anything” do not authorize extra platforms/tiers/modes/config.
-  Implement the stated need; future ideas -> one-line notes.
-- Use named choices/domain types against plausible confusion. Validate invariants once at the trusted boundary; prevent
-  mutation bypasses and keep passive data simple.
-- Add state machines, caches, race handling, retries, timeouts, or other guards only when a requirement, observed
-  failure, or verified contract or constraint shows a need. Identify where the handling belongs and use the simplest
-  fix. Synthetic tests and hypothetical dependencies alone do not justify guards or tests. Always handle untrusted
-  input, credential disclosure, and data-loss paths.
-- When told something is over-designed, remove unnecessary complexity. If simplifying would drop required behavior,
-  explain the tradeoff and ask before dropping it.
-- Preserve interfaces unless changes are required; fix shared causes and never hide errors.
-- Use idiomatic failure handling with useful context/preserved causes; expose no secrets in errors, logs, or debug
-  output.
-- Use deterministic scoped resource cleanup; expose cleanup failures when callers need them.
-- Required observable order -> guaranteed API or explicit sort, never unspecified iteration.
-- Supported-input overflow/precision risks -> suitable types/checks and explicit lossy conversions.
-- Keep locks short; avoid unknown callbacks/suspension while locked unless necessary. Keep blocking work off event loops
-  when responsiveness matters.
-- Use fitting standard interfaces/protocols; honor equality, ordering, and hashing contracts.
-- Ports -> preserve observable behavior, failures, and order unless asked otherwise. Use existing tests; report
+- Write direct, idiomatic code. Simplify concepts before shortening code. Name elements by purpose. Never create
+  catch-all folders such as `utils`, `helpers` or `misc`.
+- No comments in code, scripts or templates, including doc comments and tool directives, except rustdoc required by
+  the [Rust rules](rust.md).
+- Keep each fact or behavior in one place. Justify any second source and explain how to keep it in sync. Add layers,
+  files or options only for clarity. Prefer small duplication to flags, callbacks or coupling unrelated code.
+  When asked to simplify, remove excess complexity. Explain and ask before dropping required behavior.
+- Use named choices or domain types where confusion is plausible. Validate once at the trust boundary, prevent mutation
+  bypasses and keep passive data simple. Always handle untrusted input, disclosure and data loss.
+- Add guards, retries, timeouts, caches, race handling or state machines only for a requirement, observed failure or
+  verified constraint. Fix the cause at its owner. Synthetic tests and hypothetical dependencies alone do not justify
+  guards or tests.
+- Preserve interfaces unless changes are required. Keep error context and causes. Never hide errors or expose secrets
+  in errors, logs or debug output. Release resources deterministically and report cleanup failures callers need.
+- Guarantee observable order by API or sorting. Handle supported overflow and precision risks with suitable types or
+  checks. Make lossy conversions explicit. Use standard protocols and honor equality, ordering and hashing contracts.
+- Keep locks short. Avoid suspension or unknown callbacks under lock unless necessary. Keep blocking work off responsive
+  event loops.
+
+## When Applicable
+
+- Target current stable software and browsers by default. Prefer modern APIs and tools when simpler or faster.
+  Support IE or legacy fallbacks only when required.
+- Local servers: prefer an unused, uncommon high port per project. Reserve standard and common dev ports unless
+  requested or required. In tests, use port 0 when possible.
+- Share code and behavior across supported OSes. Justify platform exceptions with a requirement or verified limit.
+  If cleanup handles missing targets, run it even where targets are usually absent.
+- When porting software, preserve behavior, errors and order unless asked otherwise. Use existing tests and report
   deliberate differences.
-- Config keys, flags, and defaults -> trace affected loaders, examples, CI, deployment, tests, and docs. Update in-scope
-  references and report any required operator migration or docs change left out of scope.
-- Once a migration has shipped or run in a persistent or shared environment, fix forward with a new migration. For
-  schema changes, verify fresh setup and upgrade from representative prior data on a disposable database when practical.
+- Config keys, flags or defaults: trace loaders, examples, CI, deployment, tests and docs. Update in-scope references
+  and report remaining operator or docs changes.
+- Before estimating migrations or giving instructions, check integration links, authorized deployed config and built-in
+  migration tools. State uncertainties. Once a migration ships or runs in a persistent or shared environment, correct
+  it with a new migration. Test fresh schemas and representative upgrades on a disposable database when practical.
 
-## Reporting
+## Verification
 
-- If the final reply is short, briefly explain what you did to get the result. Name the relevant code or configuration
-  changes, and omit routine steps.
+- Exercise changed user flows through the real interface when safe and practical. Source reads and unit checks
+  cannot prove end-to-end behavior.
+- Prefer standard tools and safe, acceptably stale results to custom synchronization. Check existing WSL, container or
+  remote options before declaring checks unavailable. Temporary installs -> `installation.md`.
+- Reproduce bugs first and recheck the original scenario when practical. Prefer existing regression tests. Separate
+  observations from hypotheses and test competing causes. For intermittent failures, record conditions and sample
+  counts. Compare rates when practical. A few passes prove little.
+- For refactors, compare observable contracts before and after when practical. Check relevant supported configurations;
+  some options conflict. Check for missed requirements, unintended edits and plausible regressions. Verify findings.
+- Run standard repository checks. Inspect the summary before reporting a pass. Fix lint causes. Never bypass checks
+  with ignores, exclusions, weaker rules or inline suppressions. For a verified requirement conflict, show it and ask
+  before adding a minimal exception. Review new suppressions even when CI passes.
+- If a lint runner transforms source, verify changes with failing input. Require a nonzero exit and the original
+  filename and line. After browser module export changes, test a normal reload in an existing tab with the old
+  dependency cached.
+- Material performance risk or nontrivial optimization -> `performance.md`. Prefer simplicity when speed suffices
+  unless requirements or repo rules prioritize further gains.
+- Add checks only for distinct plausible failures or decisions. Stop after required and proportionate risk-based checks.
+  Report coverage, failures, relevant skips and material gaps with reasons.

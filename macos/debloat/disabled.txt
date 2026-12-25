@@ -127,7 +127,6 @@ com.apple.assistant_service
 com.apple.assistantd
 com.apple.corespeechd
 com.apple.linkd
-com.apple.siriactionsd
 com.apple.siriappintentsd
 com.apple.siriinferenced
 com.apple.siriknowledged

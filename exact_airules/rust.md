@@ -44,6 +44,9 @@
 
 ## Cargo and Verification
 
+- Production builds for my computers -> `performance.md`. Default to `opt-level = 3`, `lto = "fat"` and
+  `codegen-units = 1` in the workspace release profile. Pass `-C target-cpu=native` for a matching host or
+  `-C target-cpu=<cpu>` for a known remote target. Apply CPU flags to target dependencies too.
 - Update `Cargo.lock` through Cargo. Set the MSRV deliberately; keep dependencies and lint syntax compatible with it.
 - Do not add dummy reads or calls to silence `dead_code`. Remove truly unused code or explain why an exception is
   needed.

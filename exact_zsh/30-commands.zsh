@@ -174,7 +174,6 @@ cleaner() {
   if_command_exists mise && _cleaner_run "mise cache" mise cache clear
   if_command_exists npm && _cleaner_run "npm cache" npm cache clean --force
   if_command_exists uv && _cleaner_run "uv cache" uv cache clean
-  if_command_exists cargo && _cleaner_run "cargo cache" cargo cache -a
   if_command_exists gem && _cleaner_run "old gem versions" gem cleanup
   if_command_exists claude-clean && _cleaner_run "Claude Code cache" claude-clean
 

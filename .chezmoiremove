@@ -3,13 +3,11 @@
 .local/bin/android-install-apps
 .local/bin/android-install-play
 .agents/skills/day-plan
-.agents/skills/factory/SKILL.md
 .agents/skills/review
 .agents/skills/sync-machine/SKILL.md
 .agents/skills/sync-machine/references/bootstrap.md
 .agents/skills/sync-machine/scripts/sync_state.py
 .config/ghostty/config
-.config/handy/words.json
 .config/mise/npmfile
 .config/opencode/awake-rpc.mjs
 .config/opencode/commands/day-plan.md
@@ -61,13 +59,13 @@
 .local/state/opencode/iterm-tabs.json
 airules/dota/macos.md
 airules/dota/settings.md
+airules/general-coding/verification.md
 airules/macos-debloat/mac-os-debloat.md
 airules/ui-testing/accounts.md
+airules/writing/style.md
 AppData/Local/shell-cache/starship.ps1
 Factory/AGENTS.md
-Factory/opencode.json
 Factory/queue.py
-Library/Application Support/com.pais.handy/hooks/transcription
 Library/Application Support/Übersicht/widgets/accessory-batteries.jsx
 Library/Application Support/Übersicht/widgets/battery-status.jsx
 Library/Application Support/Übersicht/widgets/desktop-status/wifi.jxa

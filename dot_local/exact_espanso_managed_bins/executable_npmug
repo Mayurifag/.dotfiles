@@ -2,6 +2,35 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
+
+
+def update_args(args):
+    source = subprocess.check_output(["chezmoi", "source-path"], text=True).strip()
+    manifest = Path(source, "install", "npmfile")
+    available = []
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        fields = line.partition("#")[0].split()
+        if not fields:
+            continue
+        spec = fields[0]
+        if spec.endswith("@latest") or "@" not in spec[1:]:
+            available.append(spec.removesuffix("@latest"))
+
+    requested, options = [], []
+    for arg in args:
+        if arg.startswith("-"):
+            options.append(arg)
+        elif arg in available:
+            requested.append(arg)
+        else:
+            sys.exit(
+                "npmug: use unpinned names from install/npmfile and --option=value"
+            )
+    if not available:
+        print("Nothing updated.")
+        sys.exit(0)
+    return (requested or available) + options
 
 
 def npm_list_global():
@@ -20,8 +49,12 @@ def npm_list_global():
     return {name: data.get("version") for name, data in deps.items()}
 
 
+try:
+    args = update_args(sys.argv[1:])
+except (OSError, subprocess.CalledProcessError) as error:
+    sys.exit(f"npmug: {error}")
 before = npm_list_global()
-rc = subprocess.run(["npm", "update", "-g", *sys.argv[1:]], check=False).returncode
+rc = subprocess.run(["npm", "update", "-g", *args], check=False).returncode
 after = npm_list_global()
 if before is None or after is None:
     print("npmug: could not compare global package versions", file=sys.stderr)

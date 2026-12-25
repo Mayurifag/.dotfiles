@@ -21,6 +21,6 @@
 
 ## Task References
 
-- Browser choice, sessions, and request privacy -> `~/airules/web-access.md`
+- Browser use -> `web-access.md` and `web-access/browser.md`
 - UserJS/UserCSS runtime testing/debugging or browser-test tool/template maintenance ->
   `~/airules/ui-testing/browser-test.md` before using the tool.

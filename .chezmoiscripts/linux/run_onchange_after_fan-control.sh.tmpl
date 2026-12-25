@@ -2,4 +2,16 @@
 set -euo pipefail
 
 # Controller: {{ include ".chezmoiexternals/power-and-fans.toml.tmpl" | sha256sum }}
-exec bash "$HOME/.local/share/power-and-fans/install.sh"
+package="$HOME/.local/share/power-and-fans"
+controller=/usr/local/bin/faex9-fanctl
+hook=/usr/lib/systemd/system-sleep/faex9-fans
+unit=faex9-fan-quiet.service
+if [[ -x "$controller" && -x "$hook" ]] &&
+  cmp -s "$package/fanctl" "$controller" &&
+  cmp -s "$package/faex9-fans" "$hook" &&
+  cmp -s "$package/$unit" "/etc/systemd/system/$unit" &&
+  [[ $(systemctl show --property=NeedDaemonReload --value "$unit") == no ]] &&
+  { systemctl is-active --quiet "$unit" || ! systemctl is-enabled --quiet "$unit"; }; then
+  exit 0
+fi
+exec bash "$package/install.sh"

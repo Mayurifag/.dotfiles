@@ -1,47 +1,41 @@
 # Chezmoi Managed Home
 
-- Edit source in `{{ .chezmoi.sourceDir }}`, then apply; never edit managed home targets directly.
-- Check ownership with `chezmoi managed <path>` or source mappings; prefer managing unmanaged targets.
+- Check ownership with `chezmoi managed <path>` or source mappings. Prefer bringing unmanaged targets under chezmoi.
+  Edit `{{ .chezmoi.sourceDir }}` and apply. Never edit managed targets directly.
 - Sources: `~/airules` -> `exact_airules`; `~/.gitconfig` -> `dot_gitconfig.tmpl`; `~/.zshrc` -> `dot_zshrc`;
   Git post-checkout -> `dot_config/git/exact_hooks/executable_post-checkout`.
 - `dot_` -> leading dot; `.tmpl` -> Go template; `executable_` -> executable. Use templates only for host values/secrets;
   prefer app env vars plus env templates when `${VAR}` works. Use `exact_` for source-owned directories/subdirectories,
   not app roots containing credentials, state, or dependencies.
 - Deleted managed files -> add target paths to `.chezmoiremove`; ensure `.chezmoiignore` permits removal on affected hosts.
-- The user has one Mac, an Apple Silicon Mac. Do not require Intel Mac support for these dotfiles unless asked.
+- My only Mac uses Apple Silicon. Support Intel Macs only on request.
 
 ## Task References
-
-Paths below are relative to `~/airules/`; load only matching references.
 
 - Package installs/moves/removals, manager manifests -> `chezmoi/packages.md`
 - Shell/env/alias changes -> `chezmoi/shell.md`
 - Setup scripts, script marking/removal -> `chezmoi/scripts.md`
+- Migration, cleanup or one-off removal -> `chezmoi/cleanup.md`
 - AI models -> shared `aiModels` roles in `.chezmoidata.toml` and README's AI model roles section
 
 ## Repository Work
 
-- Keep reusable rules in `exact_airules/`; update the parent index for subfiles and `dot_config/opencode/AGENTS.md` for
-  root topics. Apply changed rules and all shared AGENTS.md targets.
+- Store rules in `exact_airules/`. Index root topics in `dot_config/opencode/AGENTS.md` and subtopics in their parent.
+  Apply changed rules and all shared `AGENTS.md` targets.
 - Add permanent tests/mocks/fixtures only on request; use existing checks or temporary self-checks.
+- When updating Vicinae settings, compare live extension preferences with installed defaults. Save non-default,
+  non-secret preferences in the chezmoi template before applying it.
 - Prefer config changes; explain maintenance costs before app patches/forks. Keep cleanup task-scoped.
-- Before migration/cleanup, verify old files and live service state; source definitions are not deployment evidence.
-  Ask if a relevant host is inaccessible. Assume one user/app state and one cleanup suffice; mention repeat cleanup
-  in the summary and ask before adding it.
-- Find `one-off` in script filenames, including hidden scripts. Also check existing `one-off:` markers. Remove proven
-  obsolete scripts and temporary artifacts. Keep outputs and setup that future hosts need.
-  Verify affected hosts and future install and upgrade needs. A successful run alone is not proof. If proof or access
-  is missing, ask before removal.
 - Scripts, templates, OS-specific behavior, and cleanup -> `general-coding.md`; Windows commands -> `windows.md`.
 
 ## Verification
 
-- Before `chezmoi status`, `diff`, or `apply`, inspect new or changed templates that the command can evaluate.
-  Even a status check can run template commands. Include hooks, setup scripts, removals, and target drift when planning an apply.
-- Before applying new nested file targets individually, verify their parent directories exist; apply any missing managed
-  parents non-recursively first.
-- Check status and diff for the intended targets. Use `czapply` only when all pending changes, scripts, and removals are
-  in scope. Otherwise apply the task targets with `chezmoi apply -v`. Verify the live state and report failures, timeouts,
-  and remaining work. Ask the user to apply only if the agent cannot do it safely.
+- Inspect new or changed templates before `chezmoi status`, `diff` or `apply` can evaluate them. Even `status` can
+  run commands. Check hooks, scripts, removals and target drift before applying.
+- Check status and diff for intended targets. Before applying individual nested files, verify parent directories
+  exist. Apply missing managed parents non-recursively first.
+- Use `czapply` only if all pending changes, scripts and removals are in scope. Otherwise run `chezmoi apply -v`
+  on task targets. Ask the user to apply only if you cannot do so safely. Verify live state and report failures,
+  timeouts and remaining work.
 - After commands, check `git status --short` for unexpected changes. After background processes, check `pty_list` and
   terminate task-owned sessions.

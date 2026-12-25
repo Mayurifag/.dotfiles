@@ -1,26 +1,17 @@
 # Markdown
 
-- For agent instructions, follow `~/airules/writing.md`. For other Markdown, preserve the existing voice.
-- In setup docs, prefer copy-ready configs and commands to prose when they can be applied reliably. State where to apply
-  them. Keep prose for required prerequisites, manual steps, material tradeoffs, and verification gaps. Do not repeat
-  settings already shown in a block.
-- In repository instructions, use generic location placeholders instead of specific city or country names.
-- Keep shared airules independent of any one computer. Verify installed tools, paths, and versions on the current
-  computer. Scope platform-specific instructions to the platforms they apply to.
-- READMEs are primarily user-written. Do not create or edit one unless the user explicitly asks. If you notice an
-  important inaccuracy, mention it instead. When asked to edit a README, keep it focused on what the project does, who
-  it is for, and how to use it. Avoid implementation details, change logs, and task summaries unless requested.
-- For agent-facing instructions, prefer testable actions; check for overlap or conflicts with applicable rules and
-  evaluate representative tasks and boundary cases when practical. Report behavioral verification gaps.
-- Before finishing agent-facing edits, minimize tokens without losing meaning or clarity. Prefer `trigger -> file`
-  bullets. Avoid tables, long prose, examples, and formatting without clear benefit; omit use-case prose already covered
-  by an index.
+- Preserve the existing voice. Keep each block's fence character, even when formatting. For new blocks, match nearby
+  fences or default to `~~~`.
+- For setup, give reliable copy-ready commands or configs and say where to apply them. Use prose for prerequisites,
+  manual steps, tradeoffs and verification gaps. Do not restate settings.
+- Create or edit a README only on explicit request. Otherwise flag important errors. Focus on purpose, audience and
+  usage. Omit internals, change logs and task summaries unless requested.
+- After edits, run project CI, including markdownlint if present. Fix failures.
 
-## Code Blocks
+## Agent Instructions
 
-- Keep the existing fence character (`~~~` or backticks) on every edited Markdown block. Do not convert fences in either
-  direction, including with a formatter. For new blocks, match the surrounding style; use `~~~` if there is no local style.
-
-## CI
-
-After Markdown edits, run project CI (including markdownlint if present); fix failures.
+- Follow `writing.md`. Use generic location placeholders in repo instructions. Keep shared rules portable. Name the
+  platform when a rule is specific to it. Verify tools, paths and versions on the current machine.
+- Write testable actions. Prefer `trigger -> file` bullets. Avoid repeating the index. Minimize tokens without
+  losing clarity or meaning. Keep tables, examples and formatting only when useful.
+- Check for overlap and conflicts. Try typical tasks and boundary cases when practical. Report unverified behavior.

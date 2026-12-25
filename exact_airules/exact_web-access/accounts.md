@@ -1,6 +1,6 @@
 # Signed-in Browsing and Website Account Data
 
-- Use the browser routing and privacy rules in `~/airules/web-access.md`.
+- Follow `web-access.md` for requests and `web-access/browser.md` before browser use.
 - When a requested or task-specific workflow uses the shared `agent-browser` profile, use
   `~/.agent-browser/profiles/personal-maps` only when the task needs account access. Open it with
   `agent-browser --session personal-maps --profile <absolute-profile-path>`.

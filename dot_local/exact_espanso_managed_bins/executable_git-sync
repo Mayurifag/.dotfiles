@@ -15,11 +15,6 @@ fi
 auto=0
 current=$(git branch --show-current)
 dry_run=0
-trim_bases=$(git config --default= --get git-sync.trimBases)
-trim_delete=$(git config --default= --get trim.delete)
-trim_delete=$(git config --default="$trim_delete" --get git-sync.trimDelete)
-trim_protected=$(git config --default= --get trim.protected)
-trim_protected=$(git config --default="$trim_protected" --get git-sync.trimProtected)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -30,10 +25,6 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-config_dry_run=$(git config --type=bool --default=false --get git-sync.dryRun)
-[[ "$config_dry_run" == "true" ]] && dry_run=1
-[[ -n "$trim_delete" ]] || trim_delete="merged-local,local"
-[[ -n "$trim_bases" || -z "$current" ]] || trim_bases="$current"
 protected_branches=
 skip_git_trim=0
 
@@ -117,27 +108,29 @@ prune_stale_remote_refs() {
 }
 
 sync_tracking_branches() {
-  local branches branch remote upstream worktree
+  local branches branch tip remote upstream target tracking worktree
 
-  branches=$(git branch --list --format "%(refname:strip=2):%(upstream):%(upstream:remotename):%(if)%(worktreepath)%(then)checked-out%(end)")
-  while IFS=: read -r branch upstream remote worktree; do
+  branches=$(git branch --list --format "%(refname:strip=2):%(objectname):%(upstream):%(upstream:remotename):%(upstream:trackshort):%(if)%(worktreepath)%(then)checked-out%(end)")
+  while IFS=: read -r branch tip upstream remote tracking worktree; do
     [[ "$branch" != "$current" ]] || continue
-    if [[ -n "$worktree" ]]; then
+    if [[ -n "$worktree" || "$tracking" == "=" ]]; then
       append_protected "$branch"
       continue
     fi
     [[ -n "$upstream" ]] || continue
-    git show-ref --verify --quiet "$upstream" || continue
+    target=$(git show-ref --verify --hash "$upstream" 2>/dev/null) || continue
     append_protected "$branch"
+    [[ "$tip" != "$target" ]] || continue
     contains_ref "$remotes" "$remote" || continue
-    git merge-base --is-ancestor "refs/heads/$branch" "$upstream" || {
+    git merge-base --is-ancestor "$tip" "$target" || {
       echo "Not possible to fast-forward branch '${branch}' to '${upstream}'"
       continue
     }
     if [[ "$dry_run" == "1" ]]; then
       echo "Would fast-forward branch '${branch}' to '${upstream}'"
     else
-      git branch --force "$branch" "$upstream"
+      git fetch --no-prune --no-tags --no-write-fetch-head --no-recurse-submodules \
+        --no-auto-maintenance . "$target:refs/heads/$branch"
     fi
   done <<< "$branches"
 }
@@ -202,6 +195,16 @@ if [[ "$auto" == "1" ]]; then
   remote_heads=$(remote_head_branches)
   is_cleanup_branch || exit 0
 fi
+
+config_dry_run=$(git config --type=bool --default=false --get git-sync.dryRun)
+[[ "$config_dry_run" == "true" ]] && dry_run=1
+trim_bases=$(git config --default= --get git-sync.trimBases)
+trim_delete=$(git config --default= --get trim.delete)
+trim_delete=$(git config --default="$trim_delete" --get git-sync.trimDelete)
+trim_protected=$(git config --default= --get trim.protected)
+trim_protected=$(git config --default="$trim_protected" --get git-sync.trimProtected)
+[[ -n "$trim_delete" ]] || trim_delete="merged-local,local"
+[[ -n "$trim_bases" || -z "$current" ]] || trim_bases="$current"
 
 echo "git-sync $(date -u '+%Y-%m-%dT%H:%M:%SZ') $(pwd)"
 

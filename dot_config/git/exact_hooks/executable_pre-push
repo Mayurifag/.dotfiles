@@ -3,7 +3,7 @@ set -euo pipefail
 
 . "${0%/*}/_secrets-lib"
 
-REMOTE_NAME=${1:-origin}
+destination=${2:-}
 hook_tmp=$(mktemp -d)
 trap 'rm -rf "$hook_tmp"' EXIT
 cat >"$hook_tmp/input"
@@ -43,17 +43,34 @@ flush_paths() {
   owners=()
 }
 
+destination_exclusions() {
+  local resolved
+  resolved=$(git ls-remote --get-url -- "$destination" 2>/dev/null) || return 1
+  [[ "$resolved" == "$destination" ]] || return 1
+  GIT_TERMINAL_PROMPT=0 git ls-remote --branches --tags -- "$destination" </dev/null 2>/dev/null |
+    cut -f1 |
+    git --no-lazy-fetch cat-file --batch-check='%(objectname) %(objecttype)' |
+    awk '$2 == "commit" { print "^" $1 }'
+}
+
+outgoing_commits() {
+  local exclusions="$hook_tmp/exclusions"
+  if [[ "$remote_oid" =~ ^0+$ && -n "$destination" ]]; then
+    if [[ ! -f "$exclusions" ]] && ! destination_exclusions >"$exclusions"; then
+      echo "pre-push: cannot verify destination refs; checking full history." >&2
+      : >"$exclusions"
+    fi
+    git rev-list "$local_oid" --stdin <"$exclusions"
+  elif git --no-lazy-fetch cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+    git rev-list "$remote_oid..$local_oid"
+  else
+    git rev-list "$local_oid"
+  fi
+}
+
 while IFS=' ' read -r _local_ref local_oid _remote_ref remote_oid || [[ -n "$local_oid" ]]; do
   [[ -z "${local_oid:-}" || "$local_oid" =~ ^0+$ ]] && continue
-  if [[ -z "${remote_oid:-}" || "$remote_oid" =~ ^0+$ ]]; then
-    range_args=("$local_oid" --not "--remotes=$REMOTE_NAME")
-  elif git --no-lazy-fetch cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
-    range_args=("$remote_oid..$local_oid")
-  else
-    range_args=("$local_oid")
-  fi
-
-  git rev-list "${range_args[@]}" |
+  outgoing_commits |
     git diff-tree --stdin --root -r -m --no-renames --name-status -z --format='%H %P' >"$hook_tmp/changes"
   paths=()
   owners=()

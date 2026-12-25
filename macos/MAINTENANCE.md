@@ -69,4 +69,4 @@ succeeded. A failed retry stops the setup with an error.
 
 Install ego(lite) from the [vendor DMG](https://lite.ego.app/download). It is not managed by Homebrew. Finish setup in the
 app to register the `ego-browser` command and skill. For browser imports and account access, see
-[`ui-testing.md`](../exact_airules/ui-testing.md#website-account-data).
+[`web-access/accounts.md`](../exact_airules/exact_web-access/accounts.md).

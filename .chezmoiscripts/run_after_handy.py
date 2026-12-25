@@ -28,22 +28,33 @@ def data_root():
     return None
 
 
+def verify_model(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as model:
+        while chunk := model.read(1_000_000):
+            digest.update(chunk)
+    if digest.hexdigest() != SHA256:
+        raise ValueError(f"Incorrect Handy model checksum: {path.name}")
+
+
 def install_model(directory):
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / FILENAME
+    if target.exists():
+        verify_model(target)
+        return
+
     url = f"https://huggingface.co/{REPOSITORY}/resolve/{REVISION}/{FILENAME}"
     with TemporaryDirectory(dir=directory) as tmp:
-        source = target
-        if not target.exists():
-            print("[chezmoi] Downloading Handy Whisper Large v3 Turbo (886 MB)")
-            source = Path(tmp) / target.name
-            with urlopen(url, timeout=90) as response, source.open("wb") as out:
-                shutil.copyfileobj(response, out)
-        with source.open("rb") as model:
-            if hashlib.file_digest(model, "sha256").hexdigest() != SHA256:
-                raise ValueError(f"Incorrect Handy model checksum: {target.name}")
-        if source != target:
-            source.replace(target)
+        print("[chezmoi] Downloading Handy Whisper Large v3 Turbo (886 MB)")
+        source = Path(tmp) / target.name
+        with urlopen(url, timeout=90) as response, source.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        verify_model(source)
+        try:
+            os.link(source, target)
+        except FileExistsError:
+            verify_model(target)
 
 
 def settings():
@@ -88,8 +99,15 @@ def main():
     store = directory / "settings_store.json"
     if not store.exists():
         install_model(directory / "models")
-        with store.open("x", encoding="utf-8") as file:
-            json.dump({"settings": settings()}, file, indent=2)
+        with TemporaryDirectory(dir=directory) as tmp:
+            source = Path(tmp) / store.name
+            with source.open("w", encoding="utf-8") as file:
+                json.dump({"settings": settings()}, file, indent=2)
+            try:
+                os.link(source, store)
+            except FileExistsError:
+                if not store.is_file():
+                    raise
 
 
 if __name__ == "__main__":

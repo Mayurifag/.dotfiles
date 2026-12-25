@@ -1,17 +1,30 @@
 {{ if eq .chezmoi.os "darwin" -}}
 ["Library/Application Support/Übersicht/widgets"]
 type = "archive"
-url = "https://github.com/Mayurifag/ubersicht-widgets/releases/download/v0.1.0/ubersicht-widgets.tar.gz"
+url = "https://github.com/Mayurifag/desktop-widgets/releases/download/v0.1.0/ubersicht-widgets.tar.gz"
 checksum.sha256 = "be356622656c7f0f0df110434827c244ad159379175571742c69c2ac01179651"
 stripComponents = 1
-{{ $singBox := joinPath .chezmoi.homeDir "Code/ubersicht-widgets/widgets/sing-box-status.jsx" -}}
-{{ $sha := "a6e2a2118fa2312420ef15b4677750fb97bed46d81020590c6feaa1979ad3653" -}}
-{{ if and (stat $singBox) (eq (include $singBox | sha256sum) $sha) -}}
-exclude = ["*/sing-box-status.jsx"]
+{{ $root := joinPath .chezmoi.homeDir "Code/desktop-widgets/widgets" -}}
+{{ $pins := dict
+  "sing-box-status.jsx" "dfab3d3a1922711e2c14d919ea5bc24b779570c587901f02287fade3a2dca3ce"
+  "dirty-repos/index.jsx" "ca86f0575fa499f06fb3002ebd6e14cc7e2c5ca643a25337cdd1c70e0b01a7df"
+  "dirty-repos/status.sh" "e776c56713f0c08dda63e04bbb95466c91c63a9e73cbcba2a184922482b0d4e8"
+  "system-status.jsx" "1f5a9538fb130dd62177297dc3dbe21bbe5296d993516700d59ebd5008cdaeae" -}}
+{{ $local := dict -}}
+{{ $exclude := list -}}
+{{ range $name, $sha := $pins -}}
+{{ $path := joinPath $root $name -}}
+{{ if and (stat $path) (eq (include $path | sha256sum) $sha) -}}
+{{ $_ := set $local $name $sha -}}
+{{ $exclude = append $exclude (printf "*/%s" $name) -}}
+{{ end -}}
+{{ end -}}
+exclude = {{ $exclude | toJson }}
+{{ range $name, $sha := $local }}
 
-["Library/Application Support/Übersicht/widgets/sing-box-status.jsx"]
+["Library/Application Support/Übersicht/widgets/{{ $name }}"]
 type = "file"
-url = "file://{{ $singBox }}"
+url = "file://{{ joinPath $root $name }}"
 checksum.sha256 = "{{ $sha }}"
 {{ end -}}
 {{ end -}}

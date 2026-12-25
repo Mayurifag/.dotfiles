@@ -1,7 +1,7 @@
 # Follow-up Code Review
 
-Use `review/guided.md` for analysis and delivery. Keep the discussion in the original Plannotator thread. Act on
-each request as it arrives. Send a new guide only when another review is requested.
+Use `review/guided.md` for analysis. Discuss feedback in chat. Only if another review is requested, follow
+`review/delivery.md` to send a new guide in the original Plannotator thread.
 
 ## Compare the Right Versions
 

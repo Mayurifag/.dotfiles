@@ -4,6 +4,7 @@
 .gitignore
 .vscode/
 install/
+ios/
 macos/
 Makefile
 makefiles/

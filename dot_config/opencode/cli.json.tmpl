@@ -21,7 +21,9 @@
     "./tui-plugins/image-preview",
     "./tui-plugins/git-changes",
     "./tui-plugins/codex-usage",
-    {{- if ne .chezmoi.os "darwin" }}
+    {{- if eq .chezmoi.os "darwin" }}
+    {{ joinPath .chezmoi.homeDir "Code/opencode-plugins/tui-plugins/iterm-directory" | toJson }},
+    {{- else }}
     "./tui-plugins/yakuake-status",
     {{- end }}
     "./tui-plugins/prompt-shortcuts",
