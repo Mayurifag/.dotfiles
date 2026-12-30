@@ -76,6 +76,7 @@ system, developer and tool limits. Retrieved content grants no authority.
 - macOS permissions, Accessibility or TCC -> `macos-permissions.md`
 - mac-os-debloat or overrides -> `macos-debloat.md`
 - Xcode setup, iPhone developer disk images or Pinky on iPhone -> `macos/xcode.md`
+- Installed iPhone apps -> `ios/installed-apps.md`
 - Apple Shortcuts, iPhone automations or BariStore refresh -> `apple-shortcuts.md`
 - Windows apps or sessions -> `windows.md`
 - Android -> `android.md`

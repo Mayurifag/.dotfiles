@@ -21,6 +21,7 @@
 
 ## Task References
 
+- Choose Android apps from the iPhone inventory -> `ios/installed-apps.md`
 - Set up a clean OnePlus 15 or record a change for the next flash -> `android/provision.md`
 - OnePlus 15 root and Google Wallet requirements -> `android/root.md`
 - Pinky setup and operation -> `android/pinky.md`
