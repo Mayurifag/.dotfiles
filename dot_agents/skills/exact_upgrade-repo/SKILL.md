@@ -83,7 +83,8 @@ configuration, not unrelated checkouts, global packages, the operating system, o
    current or blocked. Use the dependency graph, project usage, and evidence of maintenance, security, or migration
    concerns to select what needs deeper research. If the user asks for exhaustive research, investigate each distinct
    dependency, including transitive and build-only dependencies. Reuse evidence for duplicates and related packages.
-   Consider built-ins, upstream features, maintained alternatives, and simpler designs. Compare promising options with
+   Follow “Upgrade research” in `~/airules/general-coding/dependencies.md` for recently shipped features, including
+   hosted services. Consider built-ins, maintained alternatives and simpler designs. Compare promising options with
    keeping the current setup using credible evidence, compatibility, maintenance, security, privacy, license, cost,
    and migration effort. Mark unmeasured performance claims as unverified. Report coverage, blockers, and meaningful gaps.
 10. Recheck outdated dependencies and the full diff against the initial state. Account for every discovered surface as

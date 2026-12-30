@@ -7,6 +7,16 @@
 - Declare project tool versions once in the owning manifest when practical; reuse the pin in CI and Docker. Prefer tools
   bundled with base images. Install extra tools only where a build, test, or runtime workflow needs them.
 
+## Upgrade research
+
+- Check current official changelogs for newly shipped features that could improve the project's actual workflows.
+  Include relevant runtimes, tools and hosted platforms such as GitHub Actions, even when no version pin changed.
+  Search by task or bottleneck so the search can find features you do not already know by name.
+- Verify availability for the project's versions, plan and environment. Check known issues. Before adopting an
+  optional feature, propose a small reversible trial and ask for approval. Cite the release, name the affected
+  task, compare benefits and risks with the current approach, and say how to measure success. Label estimates
+  and previews. Report what you checked even if nothing warrants a trial.
+
 ## Workarounds
 
 - Use the repository's workaround ADR (default: root `WORKAROUNDS-ADR.md`) only for temporary measures with a specific

@@ -49,6 +49,9 @@
 
 ## GitHub Actions
 
+- During upgrades and speed audits, check the GitHub Actions changelog per `~/airules/general-coding/dependencies.md`.
+  Compare native `parallel:` groups or `background: true` with an explicit `wait` against separate jobs for
+  independent steps. Check shared files, ports, CPU and memory, output dependencies and failure propagation.
 - Whenever creating, changing, upgrading, or reviewing workflows, assess each affected job against
   [github-actions-hacks](https://github.com/lockyer-labs/github-actions-hacks). Check the runner and actual workload:
   `git` before large checkouts, `apt` for host package installs, `nodiscard` for bulk deletion, `sysctl` for large
