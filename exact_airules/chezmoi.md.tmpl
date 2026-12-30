@@ -18,6 +18,21 @@
 - Migration, cleanup or one-off removal -> `chezmoi/cleanup.md`
 - AI models -> shared `aiModels` roles in `.chezmoidata.toml` and README's AI model roles section
 
+## Projects extracted from dotfiles
+
+- When moving code out of dotfiles, create or update the destination repo's root `AGENTS.md` in the same task.
+  Name the component, its dotfiles paths and how to verify the installed result. Require future changes to
+  update the affected dotfiles and local installation per `~/airules/chezmoi.md`. Scope this to the extracted
+  component if the repo also contains other projects.
+- Search the chezmoi source for the repo, package and installed names. Check `.chezmoiexternals/`, `install/`,
+  setup scripts and callers. Keep the implementation in its own repo.
+- If the change affects what my dotfiles install or use, update the dotfiles in the same task. Update affected
+  versions, checksums, configuration and callers. Use only artifacts you verified.
+- Apply or reinstall on this machine, reload affected services as needed and test the installed command or app.
+  Verify that a later apply will keep the change. If no dotfiles edit is needed, say why.
+- If a release or other action needs approval, ask before proceeding with it. Report which updates remain blocked
+  and what version is active.
+
 ## Repository Work
 
 - Store rules in `exact_airules/`. Index root topics in `dot_config/opencode/AGENTS.md` and subtopics in their parent.

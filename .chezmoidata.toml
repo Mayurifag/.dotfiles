@@ -1,4 +1,4 @@
-plannotatorVersion = "0.29.36"
+plannotatorVersion = "0.29.58"
 
 [aiModels.usual]
 provider = "openai"
@@ -18,6 +18,21 @@ id = "gemini-flash-lite-latest"
 provider = "halogen"
 id = "halogen-v2-abliterated"
 speed = "standard"
+
+[aiModels.tinyLocal]
+provider = "local"
+id = "tiny-local"
+name = "Spark-X2.6-1.7B Uncensored"
+speed = "standard"
+context = 262144
+url = "https://huggingface.co/Peymandc/Spark-X2.6-1.7B-Uncensored-Peymandc-GGUF/resolve/d3edb04c6fa7562edb0323fd6d711ce4b0431806/Spark-X2.6-1.7B-Uncensored-Peymandc.Q4_K_M.gguf"
+sha256 = "392d863afd5dd736595e9a2f3b258ed061c761c93d8d8e66ef3d99b928e23b70"
+
+[llamaCpp]
+version = "b13710"
+macos-arm64 = "b7230e12bf630c17c6a152aed77c5c9f9e2e154203013c0e54d5c1be7febb55d"
+ubuntu-vulkan-x64 = "1dd42dd0b69bb98b264485ddcdd2b4c800de9323a975dc24252cf1055b9cc411"
+win-vulkan-x64 = "0fc304dd213c509effb10065311497023d1e708f69e0a7aee3a666812d4fd0e4"
 
 [sharedEnv]
 EDITOR = "vim"

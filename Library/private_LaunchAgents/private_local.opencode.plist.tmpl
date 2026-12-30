@@ -14,6 +14,8 @@
   <string>{{ .chezmoi.homeDir | html }}</string>
   <key>EnvironmentVariables</key>
   <dict>
+    <key>NO_ANON_PING</key>
+    <string>1</string>
     <key>PATH</key>
     <string>{{ .chezmoi.homeDir | html }}/.local/share/mise/shims:{{ .chezmoi.homeDir | html }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>

@@ -1,5 +1,8 @@
 # OpenCode
 
+- On macOS, when I ask for a new OpenCode session, open it in a new iTerm tab by default. Attach to the session
+  you created with `opencode --session <id> <directory>`. Follow `ui-testing.md` to preserve focus. Verify the tab
+  shows the requested session and project. If the tab fails, report the session ID and reuse it on retry.
 - Use V2 `provider/model#variant` for agent reasoning profiles, not direct provider request fields.
 - Use the existing `build` agent and a skill for specialized workflows; add visible primary agents only when explicitly
   requested.

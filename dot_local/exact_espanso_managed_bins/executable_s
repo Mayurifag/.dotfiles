@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -106,6 +108,22 @@ def main(argv):
         print("s: mpv not found; install it or add it to PATH", file=sys.stderr)
         return 1
 
+    player_args = [*BASE_MPV_ARGS, *options["mpv"]]
+    channel = re.fullmatch(
+        r"https?://(?:(?:www|m)\.)?twitch\.tv/([a-z0-9_]{1,25})/?(?:[?#].*)?",
+        url,
+        re.IGNORECASE | re.ASCII,
+    )
+    chat = os.path.expanduser("~/.local/share/desktop-widgets/twitch/chat.run")
+    if (
+        sys.platform == "darwin"
+        and channel
+        and not audio_only
+        and os.access(chat, os.X_OK)
+    ):
+        player_args.append(shlex.quote(f"--script={chat}"))
+        player_args.append(f"--script-opt=twitch_channel={channel[1].lower()}")
+
     args = [
         "streamlink",
         *BASE_STREAMLINK_ARGS,
@@ -113,7 +131,7 @@ def main(argv):
         player,
         *options["streamlink"],
         "--player-args",
-        " ".join([*BASE_MPV_ARGS, *options["mpv"], "{playerinput}"]),
+        " ".join([*player_args, "{playerinput}"]),
         url,
         "audio_only,audio" if audio_only else "best",
     ]

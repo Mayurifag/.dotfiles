@@ -47,6 +47,9 @@
 .local/espanso_managed_bins/energy
 .local/espanso_managed_bins/energy.cmd
 {{ end -}}
+{{ if eq .chezmoi.os "darwin" -}}
+.local/libexec/local.finedisplay-external
+{{ end -}}
 .local/libexec/uebersicht-git-status
 .local/share/launchd/local.netbird-loopback.plist
 .local/share/systemd/system/faex9-fan-quiet.service
@@ -73,6 +76,7 @@ Library/Application Support/Übersicht/widgets/disk-space.jsx
 Library/Application Support/Übersicht/widgets/thermal-status.jsx
 Library/Application Support/Übersicht/widgets/wifi-status.jsx
 Library/LaunchAgents/local.dev-cleanup.plist
+Library/LaunchAgents/local.finedisplay-external.plist
 Library/LaunchAgents/local.mise-auto-update.plist
 Library/Services/PNG to ICNS.workflow
 .config/waystt/.env

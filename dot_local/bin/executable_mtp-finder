@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+import plistlib
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+APP = Path.home() / "Downloads/MTP Finder.app/Contents"
+SUPPORT = Path.home() / "Library/Application Support/MTP Finder"
+CLI = SUPPORT / "CLI"
+LIBMTP_ERROR_NO_DEVICE_ATTACHED = 5
+
+
+class DeviceEntry(ctypes.Structure):
+    _fields_ = [
+        ("vendor", ctypes.c_char_p),
+        ("vendor_id", ctypes.c_uint16),
+        ("product", ctypes.c_char_p),
+        ("product_id", ctypes.c_uint16),
+        ("flags", ctypes.c_uint32),
+    ]
+
+
+class RawDevice(ctypes.Structure):
+    _fields_ = [
+        ("entry", DeviceEntry),
+        ("bus", ctypes.c_uint32),
+        ("address", ctypes.c_uint8),
+    ]
+
+
+def detect():
+    mtp = ctypes.CDLL(str(APP / "Frameworks/libmtp.dylib"))
+    mtp.LIBMTP_Init.restype = None
+    mtp.LIBMTP_FreeMemory.restype = None
+    mtp.LIBMTP_Init()
+    devices = ctypes.POINTER(RawDevice)()
+    count = ctypes.c_int()
+    with tempfile.TemporaryFile() as logs, os.fdopen(os.dup(1), "wb") as output:
+        os.dup2(logs.fileno(), 1)
+        try:
+            result = mtp.LIBMTP_Detect_Raw_Devices(
+                ctypes.byref(devices), ctypes.byref(count)
+            )
+        finally:
+            ctypes.CDLL(None).fflush(None)
+            os.dup2(output.fileno(), 1)
+        if result == LIBMTP_ERROR_NO_DEVICE_ATTACHED:
+            return set()
+        if result:
+            logs.seek(0)
+            details = logs.read().decode(errors="replace").strip()
+            sys.exit(f"MTP scan failed ({result}): {details}")
+    try:
+        return {
+            (d.bus, d.address, d.entry.vendor_id, d.entry.product_id)
+            for d in devices[: count.value]
+        }
+    finally:
+        mtp.LIBMTP_FreeMemory(devices)
+
+
+def connected():
+    devices = detect()
+    if not devices:
+        return {}
+    data = subprocess.check_output(
+        [
+            "/usr/sbin/ioreg",
+            "-p",
+            "IOUSB",
+            "-c",
+            "IOUSBHostDevice",
+            "-r",
+            "-a",
+            "-d",
+            "1",
+        ]
+    )
+    names = {}
+    for item in plistlib.loads(data) if data else []:
+        location = item["locationID"]
+        bus = location >> 24
+        vendor, product = item.get("idVendor"), item.get("idProduct")
+        if (bus, item.get("USB Address"), vendor, product) not in devices:
+            continue
+        ports = ".".join(str(int(n, 16)) for n in f"{location:08x}"[2:].rstrip("0"))
+        selector = f"{bus}-{vendor}-{product}-{ports}"
+        names[selector] = item.get("USB Product Name") or "MTP device"
+    if len(names) != len(devices):
+        sys.exit("Could not match every MTP device to a USB port. Retry the scan.")
+    return names
+
+
+def listing(devices):
+    return "\n".join(f"{key}\t{devices[key]!r}" for key in sorted(devices))
+
+
+def select_device(devices, requested):
+    if requested is None and len(devices) == 1:
+        return next(iter(devices))
+    if requested in devices:
+        return requested
+    sys.exit(f"Choose a device with --device ID:\n{listing(devices)}")
+
+
+def mount(selector, path):
+    resources = APP / "Resources"
+    command = [
+        resources / "Python/bin/python3",
+        "-I",
+        "-B",
+        resources / "server.py",
+        APP / "MacOS/MTPBridge",
+        selector,
+        path,
+    ]
+    path.mkdir(mode=0o700, exist_ok=True)
+    if path.is_symlink() or any(path.iterdir()):
+        sys.exit(f"Expected an empty mount directory: {path}")
+    with tempfile.TemporaryFile() as errors:
+        server = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            start_new_session=True,
+        )
+        with server.stdout:
+            line = server.stdout.readline()
+        if not line:
+            errors.seek(0)
+            sys.exit(errors.read().decode(errors="replace") or "MTP server exited.")
+        reply = json.loads(line)
+        if not reply.get("ready") or not path.is_mount():
+            sys.exit(reply.get("error", "Could not mount the MTP device."))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Mount the only connected MTP device without opening MTP Finder."
+    )
+    parser.add_argument(
+        "command",
+        choices=["mount", "list", "status", "unmount"],
+        nargs="?",
+        default="mount",
+        help="Mount and print the path (default), list devices, show the path, or eject a CLI mount.",
+    )
+    parser.add_argument("--device", metavar="ID", help="USB ID from mtp-finder list")
+    args = parser.parse_args()
+    CLI.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (CLI / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.command == "unmount":
+            mounts = {p.name: "CLI mount" for p in CLI.iterdir() if p.is_mount()}
+            if not mounts:
+                sys.exit("No CLI mounts. Eject GUI mounts in Finder.")
+            path = CLI / select_device(mounts, args.device)
+            subprocess.run(["/sbin/umount", path], check=True)
+            path.rmdir()
+            return
+        devices = connected()
+        if not devices:
+            sys.exit("No MTP device found. Connect a USB device and enable MTP.")
+        if args.command == "list":
+            print(listing(devices))
+            return
+        selector = select_device(devices, args.device)
+        path = CLI / selector
+        gui = SUPPORT / "Mounts" / selector
+        if gui.is_mount():
+            path = gui
+        elif not path.is_mount():
+            if args.command == "status":
+                sys.exit("Device connected but not mounted.")
+            mount(selector, path)
+        print(path)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"mtp-finder: {error}")

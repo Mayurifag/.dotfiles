@@ -8,6 +8,10 @@ routine work unattended. Isolate blocked steps, continue independent work and as
 - Check installed versions, owners, pins, local edits, running services and recovery options. For full upgrades, include
   OS and developer tools, apps, extensions, managers, runtimes and global packages. Check actual versions even when
   manifests say `latest`. Update authoritative pins and checksums to compatible stable releases.
+- Full upgrades (“update everything”) include all configured OpenCode server and TUI plugins, even when the
+  OpenCode CLI is excluded. Choose stable releases compatible with the running OpenCode version. Check release
+  notes from the installed version through the target. Apply updates and required migrations, preserve settings and data,
+  and verify that each updated plugin loads and works per `~/airules/opencode.md`.
 - On macOS, skip BetterSnapTool and all Mac App Store apps in routine upgrade checks, updates, and reports. Do not
   install `mas` or enable Spotlight for upgrades.
 - Trace the running agent, clients, children, terminals, updater and recovery commands to real executables. Check service

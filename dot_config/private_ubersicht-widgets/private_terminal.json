@@ -1,0 +1,9 @@
+{
+  "OpenCode": {
+    "Select all": "WIN+A",
+    "Line start / end": "CTRL+A / CTRL+E",
+    "Clear left / right": "CTRL+U / CTRL+K",
+    "Delete previous word": "CTRL+W",
+    "New line": "CTRL+J"
+  }
+}

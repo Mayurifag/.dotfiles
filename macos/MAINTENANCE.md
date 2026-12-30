@@ -59,14 +59,13 @@ assertion.
 Keep the guard for this storage setup. Reassess it if the storage changes or repeated sleep and hibernation tests show
 that the volume stays mounted and retains completed writes without the guard.
 
-## LaunchAgent reloads
+The SD card setup script retries `launchctl bootstrap` once after a short delay. On macOS 27.0.1, reloading a
+LaunchAgent immediately after unloading it returned error 5. A later attempt with the same plist and binary succeeded.
+A failed retry stops the setup with an error.
 
-The FineDisplay and SD card setup scripts retry `launchctl bootstrap` once after a short delay. On macOS 27.0.1, the
-first bootstrap immediately after unloading FineDisplay returned error 5. A later attempt with the same plist and binary
-succeeded. A failed retry stops the setup with an error.
+## OpenCode Browse
 
-## ego(lite)
-
-Install ego(lite) from the [vendor DMG](https://lite.ego.app/download). It is not managed by Homebrew. Finish setup in the
-app to register the `ego-browser` command and skill. For browser imports and account access, see
-[`web-access/accounts.md`](../exact_airules/exact_web-access/accounts.md).
+The [npm manifest](../install/npmfile) installs `@opencode/browse`. Chezmoi configures the OpenCode MCP server.
+Install the [Browse extension](https://opencode.ai/product/browse) in Helium. Run `browse pair` and enter the
+one-time code in the extension. Verify Helium is connected with `browse status`. See the
+[browser rules](../exact_airules/exact_web-access/browser.md).

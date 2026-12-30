@@ -1,10 +1,21 @@
 {{- $url := "https://github.com/Mayurifag/browser-test/releases/download/v0.1.0/browser-test.tar.gz" -}}
 {{- $sha := "2dde4e6d4ca7cfae9601803d9814fbbf06b8c0a7bb1fbb94268bded23e348783" -}}
 [".local/espanso_managed_bins/browser-test"]
+{{ if eq .chezmoi.os "darwin" -}}
+type = "file"
+filter.command = "/bin/bash"
+filter.args = ["-o", "pipefail", "-c", '''
+tar -xOf - bin/browser-test | sed '
+  s/os\.path\.realpath(launch) != os\.path\.realpath(executable)/not os.path.isabs(launch) or not os.path.samefile(launch, executable)/
+  s/os\.path\.realpath(os\.fsdecode(arg)) != os\.path\.realpath(executable)/os.path.realpath(os.fsdecode(arg)) != os.path.realpath(launch)/
+'
+''']
+{{ else -}}
 type = "archive-file"
+path = "bin/browser-test"
+{{ end -}}
 url = "{{ $url }}"
 checksum.sha256 = "{{ $sha }}"
-path = "bin/browser-test"
 executable = true
 
 [".local/share/browser-test"]

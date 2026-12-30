@@ -1,21 +1,16 @@
 # Signed-in Browsing and Website Account Data
 
 - Follow `web-access.md` for requests and `web-access/browser.md` before browser use.
-- When a requested or task-specific workflow uses the shared `agent-browser` profile, use
-  `~/.agent-browser/profiles/personal-maps` only when the task needs account access. Open it with
-  `agent-browser --session personal-maps --profile <absolute-profile-path>`.
-- When a task requires sign-in, sign in for the user. Check the site's sign-in options before handing off,
-  even if KeePassXC has no entry for the site. Try the site's official Google or other single sign-on option
-  when you can identify the intended account. Use an existing session or approved credentials. Follow
-  `~/airules/passwords.md` for credentials and TOTP. Use repository credentials when available.
-  Ask only if the account is unclear, the flow needs approval or user presence, or no safe sign-in path remains.
-- Do not rely on Google sign-in in Chrome for Testing. Google can reject that browser before the password step.
-  If Google sign-in is required, use a supported browser in an isolated session.
-- Use the shared profile for one task at a time. Close task tabs and the browser when done; keep the profile on disk so
-  logins can persist. Using the profile does not authorize account changes beyond the user's request.
-- Do not inspect or select ego(lite) profiles unless the user requests a particular profile.
-- On explicit request, use ego(lite)'s built-in importer for the named source browser. Let the user approve Keychain
-  access. If the source is not listed, sign in through ego(lite) instead of copying browser files.
-- Verify the site and account before editing. Change only the data named in the request. Ask before deleting data,
-  publishing, sending messages, sharing private data, changing access or security settings, or making purchases.
+- Sign in for me when needed. Use the existing Helium session first. Before handing off, check the sign-in
+  options and KeePassXC for the login URL per `~/airules/passwords.md`. A QR code alone does not require me.
+  Use approved credentials and TOTP or official single sign-on when the intended account is clear.
+- Verify the origin of the page and any login frame before filling. Keep secrets out of chat, tool arguments,
+  logs and files. For Browse, pass credentials locally in memory via `browse execute --file -` on the same tab.
+  Verify sign-in. Ask only if the account is unclear, I must act or no safe sign-in path remains.
+- Verify the site and account before editing. Change only the data named in the request.
+- For an integration I request, use the connected browser when I ask.
+  You may accept the service's standard free developer terms, register a dedicated app and grant the minimum
+  read-only access it needs. This includes sharing my account email with the service's own developer console.
+- Ask before deleting data, publishing, sending messages, sharing other private data, granting write access,
+  changing security settings or making purchases.
 - When saving places in 2GIS, use the `<city> — планы` list for the place's city; do not use `Избранное`.

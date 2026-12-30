@@ -11,6 +11,14 @@
   64-bit Zygote injection in Nova.
 - Optional manual module: AlwaysStrong. Installation has not been verified.
 
+## LSPosed
+
+SukiSU Nova 3.0.0 includes NyaZygisk. For modules that require libxposed API 102, install
+[LSPosed 2.2.3](https://github.com/LSPosed/LSPosed/releases/tag/v2.2.3) separately. Select
+`LSPosed-v2.2.3-7982-release.zip` in **Module > Install** and reboot. Verify that `adb -s SERIAL shell pidof lspd`
+returns a process ID. To opt out of the one-time installation report, create `/data/adb/lspd/skip_telemetry`
+with root access before installation.
+
 ## YouTube
 
 - Install [Zygisk Detach v1.24.0](https://github.com/j-hc/zygisk-detach/releases/tag/v1.24.0) and

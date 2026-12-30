@@ -44,6 +44,10 @@
 
 ## Cargo and Verification
 
+- Never run Cargo through mise with a temporary `CARGO_HOME`. Mise can point its global Rust symlink at the temporary
+  `bin` directory. Cleanup then breaks the link. Before setting `CARGO_HOME`, resolve Cargo with `rustup which cargo`.
+  Run that executable directly with the toolchain's `bin` directory first on `PATH`. After cleanup, check `mise ls rust` and
+  `cargo --version` in a fresh shell.
 - Production builds for my computers -> `performance.md`. Default to `opt-level = 3`, `lto = "fat"` and
   `codegen-units = 1` in the workspace release profile. Pass `-C target-cpu=native` for a matching host or
   `-C target-cpu=<cpu>` for a known remote target. Apply CPU flags to target dependencies too.

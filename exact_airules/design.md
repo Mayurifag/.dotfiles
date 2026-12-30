@@ -13,6 +13,15 @@
   consistent type, icons, and component treatments; let emphasis and whitespace reflect importance.
 - Name semantic color tokens by purpose, such as text-muted, and reserve hue names for palette values.
 
+## Labels and Icons
+
+- For web and native UI, remove each heading, label and hint in turn. Leave it out if the layout, value, unit,
+  selected control or nearby text already makes the meaning clear. Do not replace redundant text with an icon.
+- When a cue is needed, prefer a familiar icon over a word. Give icon controls an accessible name and a tooltip
+  on hover and focus. Keep short text when an icon could be ambiguous or a mistake would be costly.
+- Check the result with real data, including empty, loading and error states. Keep distinct actions and states
+  clear without relying on color alone.
+
 ## Avoid AI Defaults
 
 - Avoid formulaic hero sections, repetitive cards or nested boxes, ornamental badges or eyebrow labels, and

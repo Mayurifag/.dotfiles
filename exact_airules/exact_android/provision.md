@@ -32,7 +32,18 @@ Press the power button to lock manually. After unplugging, the screen turns off 
   Confirm the batch import in ObtainX. Use its Apps tab to install missing apps or update existing ones.
   ObtainX tracks its own updates and each app's stable upstream releases; the original tags do not pin later updates.
 - When installing an app, add it to the list for its actual source. Exclude bundled apps and automatic dependencies.
+- Manual APK downloads from the banks:
+  - [СберБанк Онлайн](https://apps.sber.ru/apps/sberbank-online/) (`ru.sberbankmobile`)
+  - [Т-Банк](https://www.tbank.ru/apps/android-bank/) (`com.idamob.tinkoff.android`)
 - Local APK: restore X xLite separately from the other apps if needed. Play Protect flagged the previously used build.
+- Optional manual install: [OPPO Account Center and Wallet](https://github.com/ceigt/nfc-wallet-compat/releases/tag/vendor-apks-20261030).
+  This community release contains the vendor-signed APKs. Install `com.oplus.account-CN_8.44.10.apk` first and
+  `com.finshell.wallet-5.51.5.apk` second. On crDroid 13.2, Wallet crashed on launch without a compatibility fix.
+  Optional home screen shortcut: before a wipe, back up the locally built **Elevator** app (`local.wallet.elevator`).
+  Run `adb -s SERIAL shell pm path local.wallet.elevator`, then `adb -s SERIAL pull APK_PATH Elevator-1.0.apk`
+  using the path after `package:`. Restore it after Wallet and drag **Elevator** to the home screen.
+  It opens Wallet's NFC screen with the last selected card. The APK includes its source in `assets/source/`.
+  The shortcut does not back up the card. Test access at the elevator separately.
 - LocalSend: use the system theme and save to Downloads. Turn off animations, automatic acceptance (including
   favorites), transfer history, and gallery saving.
 

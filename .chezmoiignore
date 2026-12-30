@@ -27,7 +27,10 @@ zsh/.zsh_plugins.sh
 .chezmoiscripts/macos/**
 .config/macos/
 .config/karabiner/
-.config/ubersicht-widgets/
+.config/ubersicht-widgets/cities.json
+.config/ubersicht-widgets/paths.sh
+.config/ubersicht-widgets/terminal.json
+.local/bin/mtp-finder
 .local/bin/mus-music-sync
 .local/share/automount/
 .local/share/launchd/

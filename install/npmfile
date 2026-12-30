@@ -1,6 +1,6 @@
 @ansible/ansible-language-server@latest
 @openai/codex@0.178.0
-agent-browser@latest
+@opencode/browse@latest
 bash-language-server@latest
 dockerfile-language-server-nodejs@latest
 eslint@latest

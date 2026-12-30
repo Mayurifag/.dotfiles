@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+import os
+import platform
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+
+def run(*args):
+    try:
+        return subprocess.run(
+            args,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            text=True,
+            errors="replace",
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def output(*args):
+    result = run(*args)
+    return result.stdout.strip() if result and not result.returncode else ""
+
+
+def local_status(system):
+    if system == "Darwin":
+        ports = output("networksetup", "-listallhardwareports")
+        wifi = re.search(r"Hardware Port: Wi-Fi\nDevice: (en\d+)", ports)
+        route = output("route", "-n", "get", "default")
+        if wifi:
+            device = wifi[1]
+            address = output("ipconfig", "getifaddr", device)
+            print("Wi-Fi IPv4:", address_status(address))
+        print(
+            "Default IPv4 route:", "present" if "interface:" in route else "not found"
+        )
+        state = output("launchctl", "print", "system/com.proxies-cfg.singbox")
+        return (
+            "running"
+            if re.search(r"^\s*state = running$", state, re.MULTILINE)
+            else "not seen"
+        )
+    if system == "Linux":
+        route = output("ip", "-4", "route", "show", "default")
+        print("Default IPv4 route:", "present" if route else "not found")
+        wifi = output("nmcli", "-t", "-f", "DEVICE,TYPE", "device")
+        for line in wifi.splitlines():
+            if line.endswith(":wifi"):
+                device = line.split(":")[0]
+                address = output("nmcli", "-g", "IP4.ADDRESS", "device", "show", device)
+                print("Wi-Fi IPv4:", address_status(address))
+        state = run("systemctl", "is-active", "proxies-cfg-singbox")
+        return "running" if state and state.stdout.strip() == "active" else "not seen"
+    if system == "Windows":
+        status = output(
+            "pwsh.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "if (Get-NetRoute -DestinationPrefix '0.0.0.0/0') {'route'}; "
+            "if (Get-Process -Name sing-box -ErrorAction SilentlyContinue) {'running'}; exit 0",
+        ).splitlines()
+        print("Default IPv4 route:", "present" if "route" in status else "not found")
+        return "running" if "running" in status else "not seen"
+    return "unknown"
+
+
+def address_status(address):
+    if not address:
+        return "none detected"
+    return "link-local (check DHCP)" if address.startswith("169.254.") else "assigned"
+
+
+def proxy_mode(system):
+    repo = Path.home() / "Code/proxies-cfg"
+    directory = "macos" if system == "Darwin" else system.lower()
+    mode = output(
+        "jq",
+        "-er",
+        "-f",
+        repo / "shared/config_status.jq",
+        repo / directory / "runtime/config.json",
+    )
+    return mode if mode in {"normal", "travel-tcp", "travel-udp"} else "unknown"
+
+
+def probe(url):
+    portal = url.startswith("http:")
+    result = run(
+        "curl.exe" if os.name == "nt" else "curl",
+        "-q",
+        "--silent",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "6",
+        "--write-out",
+        "\n%{proxy_used}:%{http_code}",
+        *(["--max-filesize", "16384"] if portal else ["--output", os.devnull]),
+        url,
+    )
+    if result is None:
+        return "probe unavailable"
+    body, _, status = result.stdout.rpartition("\n")
+    proxied, _, code = status.partition(":")
+    if proxied == "1" and result.returncode == 7:
+        return "proxy connection failed"
+    if result.returncode:
+        return {
+            5: "proxy DNS failure",
+            6: "DNS failure",
+            7: "connection failed",
+            28: "timeout",
+            35: "TLS handshake failure",
+            60: "certificate failure",
+            63: "unexpected large response",
+            97: "proxy handshake failure",
+        }.get(result.returncode, f"curl error {result.returncode}")
+    if not re.fullmatch(r"[1-5]\d\d", code):
+        return "no HTTP status"
+    if portal and code == "200":
+        return (
+            "expected response"
+            if "<body>success</body>" in body.lower()
+            else "unexpected page"
+        )
+    return f"HTTP {code}"
+
+
+def advice(portal, control, target):
+    if (
+        portal in {"unexpected page", "unexpected large response"}
+        or "HTTP 511" in (portal, control, target)
+        or portal.startswith("HTTP 30")
+    ):
+        return "Possible captive portal. Check the Wi-Fi sign-in page and verify the network before signing in."
+    if "HTTP 407" in (portal, control, target) or any(
+        "proxy" in s for s in (portal, control, target)
+    ):
+        return "Check the configured application proxy. Do not share its credentials."
+    if control.startswith("HTTP ") and target.startswith("HTTP "):
+        return "Both HTTPS endpoints responded. Check the app, account or service status if errors continue."
+    if control.startswith("HTTP "):
+        return "ChatGPT-specific failure. Check its DNS, proxy routing and service availability."
+    if control == target == "DNS failure":
+        return "Check the network lease and resolver, including sing-box DNS. A hotel login may still be required."
+    if "certificate failure" in (control, target):
+        return "Check the clock and Wi-Fi sign-in. Do not bypass certificate checks."
+    return "Check Wi-Fi, DHCP, the default route and proxy mode. Compare with another device on this network."
+
+
+def main():
+    system = platform.system()
+    print("System:", system)
+    state = local_status(system)
+    mode = proxy_mode(system)
+    print("sing-box:", state, "| configured mode:", mode)
+    proxy = any(
+        os.getenv(k)
+        for k in os.environ
+        if k.lower() in {"http_proxy", "https_proxy", "all_proxy"}
+    )
+    print("Proxy environment variables:", "set" if proxy else "not set")
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        portal, control, target = pool.map(
+            probe,
+            [
+                "http://captive.apple.com/hotspot-detect.html",
+                "https://example.com/",
+                "https://chatgpt.com/",
+            ],
+        )
+    print("Portal check:", portal)
+    print("Control HTTPS:", control)
+    print("ChatGPT HTTPS:", target)
+    if mode.startswith("travel-") and (
+        portal != "expected response" or not target.startswith("HTTP ")
+    ):
+        print(
+            "Warning: travel mode may hide Wi-Fi sign-in. Leaving the tunnel can expose traffic."
+        )
+    if target in {"HTTP 401", "HTTP 403"}:
+        print("ChatGPT responded but denied this request. Check access in the app.")
+    if control == target == "connection failed" and proxy:
+        print("Check whether the configured proxy is running.")
+    print(advice(portal, control, target))
+
+
+if __name__ == "__main__":
+    main()

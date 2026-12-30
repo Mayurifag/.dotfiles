@@ -250,6 +250,18 @@
 			<key>Version</key>
 			<integer>0</integer>
 		</dict>
+		<key>0x54-0x60000</key>
+		<dict>
+			<key>Action</key>
+			<integer>25</integer>
+			<key>Label</key>
+			<string></string>
+			<key>Text</key>
+			<string>Undo Close
+Undo Close</string>
+			<key>Version</key>
+			<integer>0</integer>
+		</dict>
 		<key>0x60-0x100000-0x32-0x1</key>
 		<dict>
 			<key>Action</key>
@@ -1068,6 +1080,8 @@ Split Vertically with Current Profile</string>
 			<false/>
 			<key>Shortcut</key>
 			<string></string>
+			<key>Show Mark Indicators</key>
+			<false/>
 			<key>Show Rich Tab Content</key>
 			<false/>
 			<key>Show Status Bar</key>

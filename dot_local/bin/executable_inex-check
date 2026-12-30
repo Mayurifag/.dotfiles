@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+import json
+import re
+import sys
+from decimal import Decimal
+
+
+def fields(record):
+    if not isinstance(record, dict):
+        raise TypeError("Expected one item per record")
+    quantity = record.get("quantity")
+    total = record.get("total")
+    currency = record.get("currency")
+    if type(quantity) is not int or quantity < 1:
+        raise ValueError("Missing or invalid quantity")
+    if not isinstance(total, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", total):
+        raise ValueError("Expected a decimal line total as a string")
+    if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
+        raise ValueError("Expected a three-letter currency code")
+    return quantity, Decimal(total), currency
+
+
+def check(source, draft):
+    if not isinstance(source, list) or not source or not isinstance(draft, list):
+        raise ValueError("Expected nonempty source and draft arrays")
+    if len(source) != len(draft):
+        raise ValueError("Different item counts")
+    for index, (original, proposed) in enumerate(zip(source, draft, strict=True), 1):
+        if fields(original) != fields(proposed):
+            raise ValueError(
+                f"Check quantity, line total and currency for item {index}"
+            )
+        item = proposed.get("item")
+        if not isinstance(item, str) or item.strip().lower() in {"", "unknown"}:
+            raise ValueError(f"Missing item description for item {index}")
+
+
+if __name__ == "__main__":
+    try:
+        data = json.load(sys.stdin)
+        check(data["source"], data["draft"])
+    except (ValueError, KeyError, TypeError) as error:
+        sys.exit(f"Unverified declaration: {error}")
+    print(
+        "Quantities, line totals and currencies match. Verify descriptions separately."
+    )

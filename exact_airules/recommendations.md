@@ -1,10 +1,26 @@
 # Recommendations
 
+- For shopping, first research the features that distinguish products in the category, using sources outside
+  stores and marketplaces. If I left relevant choices open, briefly explain the tradeoffs and ask in one round
+  which features I need. Wait for my answer before searching store or marketplace listings. Skip questions I
+  already answered or left to your judgment.
+- If I don’t specify a store, start with Taobao, Tmall and JD. For Amazon-related items or products closely
+  associated with a US brand or the US market, such as Apple devices, prefer Amazon or other US retailers.
 - Before you recommend an option, verify facts that can change against current sources. Check the date, version, and
   region where relevant. Use primary sources for facts such as price, availability, and compatibility.
-- When the user asks for a recommendation, give the lowest-cost suitable option and, if different, a more convenient
-  option. Compare total cost, likely wait times, and practical differences such as appointments, extra visits, or
-  paperwork. Say when wait times are unknown. Do not assume that a higher price means a shorter wait.
+- For shopping, verify and show the total for the exact variant and quantity, including delivery to my selected
+  destination and all mandatory fees. If you cannot verify the total, say what is missing and do not rank that
+  offer by price.
+- Look for cheaper alternatives. Recommend the option that meets my requirements at the lowest total cost.
+  For each cheaper alternative you reject, show the savings and explain why you passed on it. Say why it
+  costs less or state that the cause is unknown. Do not assume lower quality or guess seller motives.
+- Include a more expensive option only if it offers a verified benefit that matters for my use. Show the extra
+  cost over the cheapest suitable option and explain when the benefit is worth paying for. Omit equivalent
+  offers at higher prices.
+- At similar prices, prefer the newest suitable option. For products, check the original release date and whether
+  a newer generation is available. If you prefer an older option, explain why and how much older it is.
+- When convenience matters, compare likely wait times and practical differences such as appointments, extra
+  visits, or paperwork. Say when wait times are unknown. Do not assume that a higher price means a shorter wait.
 - For software recommendations, distinguish distribution source, installation method, runtime dependency, and service
   compatibility. Do not use ambiguous labels such as “GitHub-only”; state the exact constraint, such as “distributed
   from GitHub and not published on npm.”
@@ -23,4 +39,5 @@
 
 ## Task References
 
+- Shopping on Taobao, Tmall or JD -> `web-access/china-shopping.md` before research.
 - Recommending a business, seller, or service provider -> `recommendations/providers.md`.

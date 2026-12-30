@@ -25,7 +25,11 @@ _terminal_title_cwd() {
 }
 
 _iterm_report_tab_directory() {
-  [[ -t 1 ]] || return 0
+  [[ -t 1 && $ZSH_SUBSHELL == 0 ]] || return 0
+  if (( $+functions[iterm2_print_state_data] )); then
+    iterm2_print_state_data
+  fi
+
   local folder="${PWD:t}"
   folder=${folder:-/}
   folder=${folder//[[:cntrl:]]/}
@@ -41,4 +45,7 @@ add-zsh-hook precmd _terminal_title_cwd
 if [[ "$TERM_PROGRAM" == iTerm.app && -z "$TMUX" ]]; then
   add-zsh-hook chpwd _iterm_report_tab_directory
   _iterm_report_tab_directory
+  if [[ -o interactive && -t 1 && -r /Applications/iTerm.app/Contents/Resources/iterm2_shell_integration.zsh ]]; then
+    source /Applications/iTerm.app/Contents/Resources/iterm2_shell_integration.zsh
+  fi
 fi

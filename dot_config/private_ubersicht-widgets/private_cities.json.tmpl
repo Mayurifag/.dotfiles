@@ -1,1 +1,3 @@
-{{ (joinPath .chezmoi.sourceDir "keys.ejson" | ejsonDecrypt).widget_cities }}
+{{- $cities := (joinPath .chezmoi.sourceDir "keys.ejson" | ejsonDecrypt).widget_cities | fromJson -}}
+{{- if $cities }}{{ $_ := set (index $cities 0) "showTime" false }}{{ end -}}
+{{ $cities | toJson }}

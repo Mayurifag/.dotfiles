@@ -3,6 +3,7 @@ tap "diygod/tap", trusted: true
 tap "dracula/install", trusted: true
 tap "krishkrosh/apps", trusted: true
 tap "netbirdio/tap", trusted: true
+tap "nhatnam7kz/tap"
 tap "stuible/tap"
 brew "antidote"
 brew "aom"
@@ -46,6 +47,7 @@ brew "lnav"
 brew "macmon"
 brew "mise"
 brew "mosh"
+brew "mpv"
 brew "nano"
 brew "neovim"
 brew "netbirdio/tap/netbird"
@@ -102,6 +104,7 @@ cask "krishkrosh/apps/trackweight"
 cask "localsend"
 cask "megasync"
 cask "neohtop"
+cask "nhatnam7kz/tap/trueclose", trusted: true
 cask "obsidian"
 cask "opencloud"
 cask "orbstack"
@@ -109,7 +112,6 @@ cask "qlmarkdown"
 cask "quicklook-video"
 cask "steam"
 cask "stuible/tap/disbar", trusted: true
-cask "swift-quit"
 cask "ubersicht"
 cask "vicinae" if Hardware::CPU.arm?
 cask "visual-studio-code"

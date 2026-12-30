@@ -1,6 +1,6 @@
 ---
 name: download-telegram-media
-description: Downloads Telegram or Telegraph media. Use when the user requests media downloads, gives a Telegram chat ID, a t.me link, or a telegra.ph/graph.org URL. Prefer the local downloader; browser fallback uses agent-browser, never browser-test.
+description: Downloads Telegram or Telegraph media. Use when the user requests media downloads, gives a Telegram chat ID, a t.me link, or a telegra.ph/graph.org URL. Prefer the local downloader. Use OpenCode Browse for browser fallback.
 ---
 
 <!-- markdownlint-disable MD033 MD041 -->
@@ -8,7 +8,7 @@ description: Downloads Telegram or Telegraph media. Use when the user requests m
 <objective>
 Download requested media into the requested directory or a new folder in the current directory.
 `-100...` is a Telegram chat/channel ID, not a Telegraph article ID. Telegraph requires a full article URL.
-Never use `browser-test`. Use globally managed `agent-browser`, not `npx`; if missing, run `make node-packages` from chezmoi source.
+For browser access, follow `~/airules/web-access.md` and `~/airules/web-access/browser.md`.
 </objective>
 
 <quick_start>
@@ -31,26 +31,16 @@ For login, OTP, or 2FA, let the user act in the terminal; never request secrets 
 </telegram_app_route>
 
 <telegram_browser_route>
-Create the requested destination, then use a persistent profile:
-
-~~~powershell
-agent-browser --session telegram-media --profile "$HOME/.agent-browser/telegram-media-profile" --download-path "$destination" --headed open https://web.telegram.org/k/
-agent-browser --session telegram-media snapshot -i
-~~~
-
-Let the user complete login or CAPTCHA in the visible browser. Open the chat or post, load requested media, and use native download controls.
-Browser automation sees only loaded content; scroll as needed. For one post, prefer its `t.me` message link.
+Create the destination. Use OpenCode Browse in Helium to open `https://web.telegram.org/k/` or the requested
+`t.me` post. Follow `~/airules/web-access/accounts.md` and verify the intended account and chat.
+Load the requested media, scroll as needed and use native download controls. Move only verified new downloads
+to the destination. Leave the user's download settings and unrelated files alone.
 </telegram_browser_route>
 
 <telegraph_browser_route>
-For `telegra.ph` or `graph.org` articles, create `telegraph-SLUG` with a numeric suffix if needed, or use the requested destination:
-
-~~~powershell
-agent-browser --session telegraph-media --download-path "$destination" open "$url"
-agent-browser --session telegraph-media wait --load domcontentloaded
-agent-browser --session telegraph-media snapshot -i
-agent-browser --session telegraph-media eval "JSON.stringify([...new Set(Array.from(document.querySelectorAll('img,video,audio,video source,audio source')).map(e => e.currentSrc || e.src).filter(Boolean))])"
-~~~
+For `telegra.ph` or `graph.org` articles, create `telegraph-SLUG` with a numeric suffix if needed, or use the
+requested destination. Open the article in Browse. Inspect the article body and collect unique `currentSrc` or
+`src` URLs from images, videos, audio and their `source` elements.
 
 Keep only article media and downloadable media links. Assign unique output filenames before downloading.
 Use `curl.exe` on Windows, `curl` elsewhere, and check each exit code:
@@ -68,6 +58,6 @@ Download only from hosts found in the article. Never use mirrors or disable TLS 
 - Never expose API credentials, tokens, phone numbers, OTPs, passwords, or session strings in chat or command output.
 - Preserve unrelated files. Resolve filename collisions with numeric suffixes. Remove failed browser temporary files; retain resumable partial files only.
 - Verify saved files have nonzero size. Report count, destination, skipped items, and failures; zero files is not success.
-- Close the named browser session with `agent-browser --session NAME close` unless the user requests otherwise.
+- Close only task-created tabs and verify closure. Leave Helium running.
 - Offline runner check: execute `scripts/self_check.py` with the downloader's `.venv` Python. No login or downloads occur.
 </success_criteria>
