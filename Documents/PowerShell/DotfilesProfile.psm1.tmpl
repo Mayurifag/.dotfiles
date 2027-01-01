@@ -41,21 +41,30 @@ if ($script:_isInteractiveShell) {
         $exeFile = $exeFile.ResolveLinkTarget($true) ?? $exeFile
         $cacheKey = "# shell-cache: $($exeFile.FullName)|$($exeFile.Length)|$($exeFile.LastWriteTimeUtc.Ticks)"
         if ($name -eq 'mise') { $cacheKey += '|clean-env-v1' }
-        $useCache = (Test-Path $cache) -and (Get-Content -LiteralPath $cache -TotalCount 1) -eq $cacheKey
-        if (-not $useCache) {
-            $content = & $generator $exePath
-            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($content)) {
-                Write-Warning "Could not initialize $name. No new shell cache was written."
+        $temp = $null
+        try {
+            if (![IO.File]::Exists($cache) -or [Linq.Enumerable]::FirstOrDefault([IO.File]::ReadLines($cache)) -cne $cacheKey) {
+                $content = & $generator $exePath
+                if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($content)) {
+                    Write-Warning "Could not initialize $name. No new shell cache was written."
+                    return
+                }
+                $temp = "$cache.$([guid]::NewGuid()).ps1"
+                [IO.File]::WriteAllLines($temp, [string[]]@($cacheKey; $content))
+            }
+
+            try {
+                . ($temp ?? $cache)
+            } catch {
+                Write-Warning "Could not initialize ${name}: $_"
+                if (!$temp) { Remove-Item -LiteralPath $cache -Force }
                 return
             }
-            @($cacheKey; $content) | Set-Content -LiteralPath $cache -ErrorAction Stop
-        }
-
-        try {
-            . $cache
-        } catch {
-            Write-Warning "Could not load ${cache}: $_"
-            Remove-Item -LiteralPath $cache -Force
+            if ($temp) { [IO.File]::Move($temp, $cache, $true) }
+        } catch [IO.IOException], [UnauthorizedAccessException] {
+            Write-Warning "Could not access ${cache}: $_"
+        } finally {
+            if ($temp) { [IO.File]::Delete($temp) }
         }
     }
 

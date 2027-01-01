@@ -21,7 +21,10 @@ if ($status -match '^https?://') {
     $address = $rule | Get-NetFirewallAddressFilter
     $port = $rule | Get-NetFirewallPortFilter
     $program = $rule | Get-NetFirewallApplicationFilter
-    $configured = $task.Actions.Count -eq 1 -and $task.Actions[0].Execute -eq $opencode -and
+    $triggers = $task.Triggers | Where-Object Enabled | ForEach-Object { $_.CimClass.CimClassName }
+    $configured = $task.Settings.Enabled -and $triggers -contains 'MSFT_TaskBootTrigger' -and
+        $triggers -contains 'MSFT_TaskLogonTrigger' -and
+        $task.Actions.Count -eq 1 -and $task.Actions[0].Execute -eq $opencode -and
         $task.Actions[0].Arguments -eq 'serve --service' -and $rule.Enabled -eq 'True' -and
         $rule.Direction -eq 'Inbound' -and $rule.Action -eq 'Allow' -and $program.Program -eq 'Any' -and
         $address.LocalAddress -eq $listenAddress -and $address.RemoteAddress -eq '100.113.201.147' -and

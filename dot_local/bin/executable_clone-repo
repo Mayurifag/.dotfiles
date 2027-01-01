@@ -15,7 +15,8 @@ def main(args):
         return 1
 
     repo = args[0].rstrip("/\\")
-    directory = repo.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".git")
+    source = repo.replace("\\", "/").removesuffix("/.git").rstrip("/")
+    directory = source.rsplit("/", 1)[-1].removesuffix(".git")
     github = re.fullmatch(
         r"(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)?([^/:\\]+/[^/:\\]+)",
         repo,

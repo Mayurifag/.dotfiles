@@ -15,6 +15,12 @@ def git_directory(path):
     )
     if result.returncode == 0:
         return Path(os.fsdecode(result.stdout.removesuffix(b"\n")))
+    directory = Path(path).absolute()
+    if "GIT_DIR" in os.environ or any(
+        (parent / ".git").exists(follow_symlinks=False)
+        for parent in (directory, *directory.parents)
+    ):
+        raise ValueError(f"cannot determine Git directory for {path}")
     return None
 
 
@@ -24,13 +30,14 @@ def ejson_files(in_repo):
     paths = subprocess.check_output(
         [
             "git",
+            "--no-literal-pathspecs",
             "ls-files",
             "-z",
             "--cached",
             "--others",
             "--exclude-standard",
             "--",
-            "*.ejson",
+            ":(glob)**/*.ejson",
         ]
     )
     return (Path(os.fsdecode(name)) for name in paths.split(b"\0") if name)
@@ -103,7 +110,9 @@ def git_crypt(decrypt):
     if bool(result.stdout.strip()) == decrypt:
         return False
     action = "unlock" if decrypt else "lock"
-    subprocess.run(["git-crypt", action], check=True)
+    shim = Path(__file__).with_name("git-crypt.cmd")
+    command = shim if os.name == "nt" and shim.is_file() else "git-crypt"
+    subprocess.run([command, action], check=True)
     print(f"git-crypt {action}ed")
     return True
 

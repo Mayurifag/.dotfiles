@@ -20,7 +20,7 @@ encrypt_staged_ejson() {
 
 check_staged() {
   local failed=0 file _attribute filter blob staged changed_attributes
-  changed_attributes=$(git diff --cached --name-only --no-renames -- ':(glob)**/.gitattributes')
+  changed_attributes=$(git --no-literal-pathspecs diff --cached --name-only --no-renames -- ':(glob)**/.gitattributes')
   if [[ -n "$changed_attributes" ]]; then
     git ls-files -z
   else

@@ -8,7 +8,7 @@ soimort/translate-shell
 zpm-zsh/undollar
 jgogstad/zsh-mask
 matheusml/zsh-ai
-Mayurifag/zsh-editor-selection pin:928e7fad673188e644e2e646dadb0abb98e1b376
+Mayurifag/zsh-editor-selection pin:458007d2d096364c0f4008962df26f3762f33540
 
 # must be last
 zdharma-continuum/fast-syntax-highlighting

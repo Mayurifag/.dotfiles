@@ -16,6 +16,7 @@ function getranges()
     local args = {
         "curl",
         "-s",
+        "--max-time", "10",
         "-d",
         "videoID=" .. youtube_id,
         "-d",
@@ -23,11 +24,12 @@ function getranges()
         "-G",
         options.API
     }
-    local sponsors = mp.command_native({name = "subprocess", capture_stdout = true, playback_only = false, args = args})
+    local sponsors = mp.command_native({name = "subprocess", capture_stdout = true, playback_only = true, args = args})
 
     ranges = {}
+    if not sponsors or sponsors.status ~= 0 then return end
     local data = utils.parse_json(sponsors.stdout)
-    if sponsors.status == 0 and type(data) == 'table' then
+    if type(data) == 'table' then
         for _, entry in ipairs(data) do
             local segment = type(entry) == 'table' and entry.segment
             if type(segment) == 'table' and type(segment[1]) == 'number' and type(segment[2]) == 'number' then
@@ -42,10 +44,8 @@ function skip_ads(name, pos)
         for _, segment in ipairs(ranges) do
             local start_time, end_time = segment[1], segment[2]
             if start_time <= pos and end_time > pos then
-                --this message may sometimes be wrong
-                --it only seems to be a visual thing though
                 mp.osd_message(
-                    "[sponsorblock] skipping forward " .. math.floor(end_time - mp.get_property("time-pos")) .. "s"
+                    "[sponsorblock] skipping forward " .. math.floor(end_time - pos) .. "s"
                 )
                 --need to do the +0.01 otherwise mpv will start spamming skip sometimes
                 --example: https://www.youtube.com/watch?v=4ypMJzeNooo

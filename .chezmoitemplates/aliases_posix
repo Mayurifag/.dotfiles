@@ -51,10 +51,13 @@ reset_file() {
 ## Apps (complex)
 f() { if [ $# -eq 0 ]; then code .; else code "$@"; fi }
 webmtogif() {
-  case "$1" in
-    *.gif|*.GIF) echo "webmtogif: input already .gif" >&2; return 1 ;;
+  local output="${1-}"
+  case "${output##*[\\/]}" in
+    '') echo "Usage: webmtogif <file>" >&2; return 1 ;;
+    *.[gG][iI][fF]) echo "webmtogif: input already .gif" >&2; return 1 ;;
+    ?*.*) output="${output%.*}" ;;
   esac
-  ffmpeg -i "$1" -vf "fps=15,scale=480:-1:flags=lanczos" -loop 0 "${1%.*}.gif"
+  ffmpeg -i "$1" -vf "fps=15,scale=480:-1:flags=lanczos" -loop 0 "$output.gif"
 }
 coder() {
   local prompt

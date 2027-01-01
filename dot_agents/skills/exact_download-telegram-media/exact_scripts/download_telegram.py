@@ -92,6 +92,15 @@ def run(
     destination.mkdir(parents=True, exist_ok=True)
 
     config = build_config(source, chat_id, destination, limit)
+    verified = 0
+
+    def check_download(*_, file_path=None, **kwargs):
+        nonlocal verified
+        if file_path:
+            path = Path(file_path)
+            if path.is_file() and path.stat().st_size:
+                verified += 1
+
     old_cwd = Path.cwd()
     old_path = sys.path.copy()
     sys.path.insert(0, str(app_dir))
@@ -100,18 +109,27 @@ def run(
         config_manager = importlib.import_module("config_manager")
         media_downloader = importlib.import_module("media_downloader")
         old_config_path = config_manager.CONFIG_PATH
+        old_progress_hook = media_downloader.UI_PROGRESS_HOOK
         try:
             config_manager.CONFIG_PATH = os.devnull
+            media_downloader.UI_PROGRESS_HOOK = check_download
             asyncio.run(media_downloader.begin_import(config, pagination_limit=100))
         finally:
+            media_downloader.UI_PROGRESS_HOOK = old_progress_hook
             config_manager.CONFIG_PATH = old_config_path
         failed = len(set(media_downloader.FAILED_IDS.get(chat_id, [])))
         if failed:
             raise RuntimeError(
                 f"{failed} media downloads failed; saved files remain in {destination}"
             )
-        if not media_downloader.DOWNLOADED_IDS.get(chat_id):
+        downloaded = len(media_downloader.DOWNLOADED_IDS.get(chat_id, []))
+        if not downloaded:
             raise RuntimeError(f"No media downloaded to {destination}")
+        if verified != downloaded:
+            raise RuntimeError(
+                f"Verified {verified} of {downloaded} downloads in {destination}; "
+                "check for missing or empty files"
+            )
     finally:
         os.chdir(old_cwd)
         sys.path[:] = old_path

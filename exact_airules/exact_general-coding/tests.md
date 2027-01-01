@@ -1,5 +1,7 @@
 # Tests
 
+- Before testing installation, deployment or cleanup scripts, isolate every side-effecting command and fail closed
+  if an unmocked command can reach the host.
 - Derive expectations from observable requirements, established contracts or concrete regressions, not implementation.
   Identify the realistic defect each new test catches. Skip duplicate protection, private details and impossible states.
 - For fixes, show that the test fails for the right reason before the fix and passes afterward when practical.

@@ -23,12 +23,18 @@ if [[ ( -e /run/media/deck/shared || -L /run/media/deck/shared ) &&
     exit 1
 fi
 
+partition=$(sed -n 's/^What=//p' "$source_dir/system/var-mnt-shared.mount")
 if ! findmnt -rn --mountpoint /var/mnt/shared >/dev/null; then
-    if [[ ! -e /dev/disk/by-uuid/01DB94C211A53E90 ]]; then
+    if [[ ! -e "$partition" ]]; then
         echo 'Shared game partition is not present; mount setup is saved but not enabled.' >&2
         exit 1
     fi
     systemctl start var-mnt-shared.mount
+fi
+device=$(findmnt -rn -o SOURCE --mountpoint /var/mnt/shared)
+if [[ ! "$device" -ef "$partition" ]]; then
+    echo "Expected $partition at /var/mnt/shared, found $device." >&2
+    exit 1
 fi
 systemctl enable var-mnt-shared.mount
 [[ -d /var/mnt/shared/SteamLibrary/steamapps ]] || {

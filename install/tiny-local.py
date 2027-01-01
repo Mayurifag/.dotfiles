@@ -1,4 +1,5 @@
 import hashlib
+import os
 import platform
 import shutil
 import subprocess
@@ -30,6 +31,7 @@ def install():
     root = Path.home() / ".local/share/tiny-local"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     binary = root / f"llama-{version}"
+    server = "llama-server.exe" if system == "Windows" else "llama-server"
     weights = root / f"{model['sha256']}.gguf"
     with TemporaryDirectory(dir=root) as directory:
         staging = Path(directory)
@@ -54,9 +56,15 @@ def install():
             verify(archive, runtime[target])
             unpacked = staging / "unpacked"
             shutil.unpack_archive(archive, unpacked)
-            server = "llama-server.exe" if system == "Windows" else "llama-server"
             (entry,) = unpacked.rglob(server)
             entry.parent.rename(binary)
+        entry = binary / server
+        if (
+            not entry.is_file()
+            or not entry.stat().st_size
+            or not os.access(entry, os.X_OK)
+        ):
+            raise ValueError(f"Missing, empty or non-executable server: {entry}")
         if not weights.exists():
             download = staging / weights.name
             subprocess.run(["curl", "-fL", "-o", download, model["url"]], check=True)

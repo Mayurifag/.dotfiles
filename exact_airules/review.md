@@ -75,6 +75,10 @@ Verify findings. Fix confirmed issues in scope unless the user requests a read-o
 
 ## Evidence
 
+- Give existing tests little weight. A passing suite never verifies a review finding or fix by itself. Tests can
+  repeat the implementation's mistakes. Derive expected behavior independently from user requirements and callers.
+  Check what the assertions would miss. Reproduce the failure and inspect the resulting state after the fix.
+  When direct verification is unsafe or impractical, trace the code and report what remains unverified.
 - Prioritize correctness, security, data loss, races, failure handling and risky gaps. Try to disprove bugs by tracing
   guards, callers, runtime config and tests. Reproduce with realistic entry points and state or prove a reachable
   trigger under supported behavior. Otherwise report only material gaps. A review can have no findings.
@@ -98,6 +102,6 @@ Verify findings. Fix confirmed issues in scope unless the user requests a read-o
   Stop checks that cannot affect a decision. Report what you tested, measured or could not cover.
 - If avoidable work remains, name the behavior, measurement or scope boundary preventing removal. For changes needing
   approval, explain what disappears and what changes for callers. Never invent a removal candidate.
-- Lead with changes and passing checks. For read-only or blocked work, rank findings by severity and preserve numbering
-  in follow-ups. Give `path:line`, trigger or maintenance cost, impact, evidence and simplest adequate fix. State required
-  decisions and recommend a default when practical. Skip cosmetic nits.
+- Lead with changes and observed behavior. Report suite results separately. For read-only or blocked work, rank
+  findings by severity and preserve numbering in follow-ups. Give `path:line`, trigger or maintenance cost, impact,
+  evidence and simplest adequate fix. State required decisions and recommend a default when practical. Skip cosmetic nits.

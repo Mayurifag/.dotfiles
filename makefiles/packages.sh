@@ -68,6 +68,16 @@ confirm_update_mise_tools() {
   esac
 }
 
+replace_mise_config() {
+  replacement=$(mktemp "$(dirname "$MISE_CONFIG")/.mise-config.XXXXXXXX") || return 1
+  cp -p "$1" "$replacement" || return 1
+  if ! cmp -s "$MISE_CONFIG" "$2"; then
+    printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
+    return 1
+  fi
+  mv -f "$replacement" "$MISE_CONFIG"
+}
+
 pin_mise_tools() {
   while read -r tool current; do
     [[ "$current" == latest || "$current" == pinned ]] && continue
@@ -80,13 +90,12 @@ pin_mise_tools() {
     version=$(mise latest "$latest_tool")
     MISE_TOOL="$tool" MISE_CURRENT="$current" MISE_VERSION="$version" perl -0pi -e 'BEGIN { $tool=$ENV{MISE_TOOL}; $current=$ENV{MISE_CURRENT}; $version=$ENV{MISE_VERSION}; } s/^(\s*"?\Q$tool\E"?\s*=\s*(?:\{\s*version\s*=\s*)?")\Q$current\E(")/$1$version$2/mg' "$candidate"
   done <"$tools"
-  if ! cmp -s "$MISE_CONFIG" "$backup"; then
+  if ! cmp -s "$candidate" "$backup"; then
+    replace_mise_config "$candidate" "$backup"
+    written=1
+  elif ! cmp -s "$MISE_CONFIG" "$backup"; then
     printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
     return 1
-  fi
-  if ! cmp -s "$candidate" "$backup"; then
-    cp "$candidate" "$MISE_CONFIG"
-    written=1
   fi
   chezmoi apply "${MISE_TARGETS[@]}"
 }
@@ -94,13 +103,10 @@ pin_mise_tools() {
 restore_mise_config() {
   local status=$?
   if ((status != 0 && written)); then
-    if cmp -s "$MISE_CONFIG" "$candidate"; then
-      cp "$backup" "$MISE_CONFIG" && chezmoi apply "${MISE_TARGETS[@]}" ||
-        printf 'error: could not restore %s\n' "$MISE_TARGET" >&2
-    else
-      printf 'error: %s changed during the sync; leaving it unchanged\n' "$MISE_CONFIG" >&2
-    fi
+    replace_mise_config "$backup" "$candidate" && chezmoi apply "${MISE_TARGETS[@]}" ||
+      printf 'error: could not restore %s\n' "$MISE_TARGET" >&2
   fi
+  if [ -n "$replacement" ]; then rm -f "$replacement"; fi
   rm -rf "$sync_tmp"
   exit "$status"
 }
@@ -111,11 +117,12 @@ mise_sync() (
   backup=$sync_tmp/config
   candidate=$sync_tmp/candidate
   tools=$sync_tmp/tools
+  replacement=
   written=0
   trap restore_mise_config EXIT
   trap 'exit 1' HUP INT TERM
-  cp "$MISE_CONFIG" "$backup"
-  cp "$backup" "$candidate"
+  cp -p "$MISE_CONFIG" "$backup"
+  cp -p "$backup" "$candidate"
 
   if [ "$sync_mode" = all ]; then
     if confirm_update_mise_tools; then

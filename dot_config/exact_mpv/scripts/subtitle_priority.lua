@@ -10,7 +10,7 @@ end
 
 local function dirname(path)
     path = path or ''
-    return path:match('^(.*)[/\\][^/\\]*$') or ''
+    return path:match('^(.*[/\\])[^/\\]*$') or './'
 end
 
 local function basename(path)

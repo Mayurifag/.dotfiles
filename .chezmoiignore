@@ -97,8 +97,8 @@ zsh/
 .chezmoiscripts/windows/**
 AppData/
 Documents/
-.local/bin/python3
-.local/bin/python3.cmd
-.local/bin/git-sync.cmd
+.local/espanso_managed_bins/python3
+.local/espanso_managed_bins/python3.cmd
+.local/espanso_managed_bins/git-sync.cmd
 .local/bin/clone-repo.cmd
 {{- end }}

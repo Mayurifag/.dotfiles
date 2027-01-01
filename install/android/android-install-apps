@@ -228,8 +228,8 @@ def main():
 
     def adb(*command):
         return subprocess.check_output(
-            ["adb", "-s", args.serial, *command], text=True, timeout=120
-        )
+            ["adb", "-s", args.serial, *command], timeout=120
+        ).decode("utf-8")
 
     user = adb("shell", "am", "get-current-user").strip()
     if not user.isdecimal():
